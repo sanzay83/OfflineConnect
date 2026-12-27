@@ -55,11 +55,23 @@ public final class MainActivity extends Activity {
     private String lastBtAddress;
     private volatile BluetoothDevice connectingBt;
     private boolean foreground;
+    private volatile byte[] resumeMaster;
+    private volatile boolean recovering, deliberateClosing;
+    private boolean recoverySender, autoRecovery=true;
+    private String recoveryInitial="", peerBtAddress="", peerWifiAddress="", peerWifiName="", peerBtName="", localWifiName="";
+    private String currentWifiAddress="", currentWifiName="";
+    private long recoveryToken;
+    private int recoveryRound;
+    private final ArrayDeque<String> diagnosticLog=new ArrayDeque<>();
+    private long sessionStart;
+    private boolean hintsSent;
+    private Switch autoSwitch;
     private long callId;
     private int callState; // 0 idle, 1 outgoing, 2 incoming, 3 active
     private volatile VoiceAudio voice;
     private volatile long activeVoiceId;
-    private ImageButton callButton, muteButton, holdButton, exitButton;
+    private ImageButton callButton, muteButton, holdButton, exitButton, speakerButton, volumeButton, walkieButton, talkButton;
+    private LinearLayout callIcons;
     private LinearLayout discoveryHeader, chatHeader, callControls, discoveryContent;
     private TextView callStatus, peerSubheading;
     private boolean localMuted, localHeld, remoteHeld;
@@ -87,6 +99,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         lastBtAddress=getPreferences(MODE_PRIVATE).getString("lastBtPeer","");
         nickname=getPreferences(MODE_PRIVATE).getString("nickname","My device");
+        autoRecovery=getPreferences(MODE_PRIVATE).getBoolean("autoRecovery",true);
         dark=getPreferences(MODE_PRIVATE).getBoolean("dark",(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);
         BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
         bt=bm==null?null:bm.getAdapter();
@@ -128,6 +141,9 @@ public final class MainActivity extends Activity {
         b.setSelected(selected);
     }
     private void addIcon(LinearLayout l,ImageButton b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(48));p.leftMargin=dp(5);l.addView(b,p);}
+    private void addCallIcon(ImageButton b){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);p.setMargins(dp(2),0,dp(2),0);callIcons.addView(b,p);
+    }
     private void gap(LinearLayout l,int d){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(d)));}
     private void rowButton(LinearLayout l,Button b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);l.addView(b,p);}
     private void card(LinearLayout l,int radius){l.setBackground(round(panel,radius,outline));padding(l,16,14);}
@@ -160,14 +176,28 @@ public final class MainActivity extends Activity {
         chatHeader=horizontal();chatHeader.setGravity(Gravity.CENTER_VERTICAL);chatHeader.setBackground(round(panel,18,outline));padding(chatHeader,9,7);
         LinearLayout peerLabels=vertical();peerLabels.setPadding(dp(4),0,dp(3),0);
         peerHeading=text("Conversation",18,fg,true);peerHeading.setMaxLines(1);peerHeading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        peerLabels.addView(peerHeading);gap(peerLabels,4);peerSubheading=text("Connected",11,muted,false);peerLabels.addView(peerSubheading);
+        peerLabels.addView(peerHeading);gap(peerLabels,4);peerSubheading=text("Connected",11,muted,false);peerLabels.addView(peerSubheading);peerSubheading.setOnLongClickListener(v->{showDiagnostics();return true;});
         chatHeader.addView(peerLabels,new LinearLayout.LayoutParams(0,-2,1));
         callButton=iconButton(R.drawable.ic_call,"Voice call",this::callClicked);addIcon(chatHeader,callButton);
-        exitButton=iconButton(R.drawable.ic_disconnect,"Disconnect device",()->{reset(true);setStatus("Disconnected • choose a connection");});addIcon(chatHeader,exitButton);root.addView(chatHeader);
-        callControls=horizontal();callControls.setBackground(round(accentLight,16,0));padding(callControls,12,6);
-        callStatus=text("Voice call",13,fg,true);callStatus.setMaxLines(2);callControls.addView(callStatus,new LinearLayout.LayoutParams(0,-2,1));
-        muteButton=iconButton(R.drawable.ic_mic,"Mute microphone",this::toggleMute);addIcon(callControls,muteButton);
-        holdButton=iconButton(R.drawable.ic_hold,"Hold call",this::toggleHold);addIcon(callControls,holdButton);
+        exitButton=iconButton(R.drawable.ic_disconnect,"Disconnect device",this::disconnectSession);addIcon(chatHeader,exitButton);root.addView(chatHeader);
+        callControls=vertical();callControls.setBackground(round(accentLight,16,0));padding(callControls,8,6);
+        callStatus=text("Voice call",13,fg,true);callStatus.setGravity(Gravity.CENTER);callControls.addView(callStatus);gap(callControls,6);
+        callIcons=horizontal();callIcons.setGravity(Gravity.CENTER);
+        muteButton=iconButton(R.drawable.ic_mic,"Mute microphone",this::toggleMute);addCallIcon(muteButton);
+        holdButton=iconButton(R.drawable.ic_hold,"Hold call",this::toggleHold);addCallIcon(holdButton);
+        speakerButton=iconButton(R.drawable.ic_speaker,"Speakerphone",this::toggleSpeaker);addCallIcon(speakerButton);
+        volumeButton=iconButton(R.drawable.ic_volume,"Call volume",this::showCallVolume);addCallIcon(volumeButton);
+        walkieButton=iconButton(R.drawable.ic_walkie,"Walkie-talkie mode",this::toggleWalkie);addCallIcon(walkieButton);callControls.addView(callIcons);
+        talkButton=iconButton(R.drawable.ic_mic,"Hold to talk",()->{});
+        talkButton.setOnTouchListener((v,event)->{
+            VoiceAudio audio=voice;if(audio==null||!audio.isPushToTalk())return false;
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:audio.setTalking(true);talkButton.setPressed(true);updateMediaIcons();return true;
+                case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:audio.setTalking(false);talkButton.setPressed(false);updateMediaIcons();return true;
+                default:return true;
+            }
+        });
+        LinearLayout.LayoutParams talkParams=new LinearLayout.LayoutParams(-1,dp(52));talkParams.topMargin=dp(6);callControls.addView(talkButton,talkParams);
         LinearLayout.LayoutParams controlsParams=new LinearLayout.LayoutParams(-1,-2);controlsParams.topMargin=dp(6);root.addView(callControls,controlsParams);
         body=vertical();LinearLayout.LayoutParams bodyParams=new LinearLayout.LayoutParams(-1,0,1);bodyParams.topMargin=dp(10);root.addView(body,bodyParams);
         ScrollView details=new ScrollView(this);details.setFillViewport(true);details.setClipToPadding(false);
@@ -186,8 +216,14 @@ public final class MainActivity extends Activity {
         rowButton(actions,wifiButton);rowButton(actions,bluetoothButton);discoveryTools.addView(actions);gap(discoveryTools,8);
         LinearLayout sub=horizontal();
         refreshButton=button("Refresh nearby",false,()->{if(channel!=null||connecting||wifiInvitePending){toast("Disconnect before refreshing.");return;}if(mode.isEmpty())toast("Choose Wi-Fi Direct or Bluetooth.");else if(mode.equals("wifi"))refreshWifi(generation);else scanBluetooth(generation);});
-        disconnectButton=button("Disconnect",false,()->{reset(true);setStatus("Disconnected • choose a connection");});
-        rowButton(sub,refreshButton);rowButton(sub,disconnectButton);discoveryTools.addView(sub);gap(discoveryTools,14);
+        disconnectButton=button("Disconnect",false,this::disconnectSession);
+        rowButton(sub,refreshButton);rowButton(sub,disconnectButton);discoveryTools.addView(sub);gap(discoveryTools,8);
+        autoSwitch=new Switch(this);autoSwitch.setText("Auto reconnect / switch");autoSwitch.setTextColor(fg);autoSwitch.setChecked(autoRecovery);autoSwitch.setOnCheckedChangeListener((v,on)->{
+            autoRecovery=on;getPreferences(MODE_PRIVATE).edit().putBoolean("autoRecovery",on).apply();if(!on&&recovering){reset(true);setStatus("Auto recovery cancelled");}
+        });discoveryTools.addView(autoSwitch);gap(discoveryTools,6);
+        LinearLayout extra=horizontal();rowButton(extra,button("Connection diagnostics",false,this::showDiagnostics));
+        rowButton(extra,button("Group voice",false,()->{if(channel!=null||connecting||wifiInvitePending||recovering){toast("Disconnect the current session first.");return;}reset(true);startActivity(new Intent(this,GroupActivity.class).putExtra("nickname",nickname));}));
+        discoveryTools.addView(extra);gap(discoveryTools,14);
         peerPanel=vertical();card(peerPanel,22);discoveryContent.addView(peerPanel);
         modeText=text("Nearby devices",18,fg,true);peerPanel.addView(modeText);gap(peerPanel,6);
         info=text("",13,muted,false);info.setLineSpacing(dp(2),1);peerPanel.addView(info);
@@ -218,7 +254,26 @@ public final class MainActivity extends Activity {
             nickname=n;getPreferences(MODE_PRIVATE).edit().putString("nickname",nickname).apply();buildUi();
           }).show();
     }
-    private void setStatus(String s){ui.post(()->{if(!isFinishing()&&status!=null)status.setText(s);});}
+    private void setStatus(String s){ui.post(()->{if(!isFinishing()&&status!=null){status.setText(s);logStage(s);}});}
+    private void logStage(String s){
+        if(diagnosticLog.size()>0&&diagnosticLog.peekLast().endsWith("  "+s))return;
+        diagnosticLog.addLast(new java.text.SimpleDateFormat("HH:mm:ss",Locale.ROOT).format(new Date())+"  "+s);
+        while(diagnosticLog.size()>20)diagnosticLog.removeFirst();
+    }
+    private void showDiagnostics(){
+        String wifi="unavailable",bluetooth="unavailable";
+        try{WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);if(wm!=null)wifi=wm.isWifiEnabled()?"on":"off";}catch(Exception ignored){}
+        try{if(bt!=null)bluetooth=bt.isEnabled()?"on":"off";}catch(Exception ignored){}
+        String report="Android API "+Build.VERSION.SDK_INT+"\nWi-Fi: "+wifi+" | Bluetooth: "+bluetooth+
+            "\nTransport: "+(mode.isEmpty()?"none":mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth")+
+            "\nWi-Fi peers: "+wifiPeers.size()+" | Bluetooth peers: "+btPeers.size()+
+            "\nAuto recovery: "+(autoRecovery?"on":"off")+(recovering?" (round "+(recoveryRound+1)+"/"+RecoveryPlan.ROUNDS+")":"")+
+            "\nSession: "+(channel!=null&&channel.verified()?"authenticated":"not connected")+
+            "\nVoice: "+(callState==3?"active":"inactive")+"\n\nRecent connection stages\n"+String.join("\n",diagnosticLog);
+        dialog().setTitle("Connection diagnostics").setMessage(report).setNegativeButton("Close",null).setPositiveButton("Copy",(d,w)->{
+            ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Offline Connect diagnostics",report));toast("Diagnostics copied");
+        }).show();
+    }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private void refreshConnection(){
         SecureChannel c=channel;boolean ready=c!=null&&c.verified();
@@ -236,13 +291,13 @@ public final class MainActivity extends Activity {
         composer.setEnabled(ready);send.setEnabled(ready);
         boolean active=ready&&callState==3;
         callControls.setVisibility(ready&&callState!=0?View.VISIBLE:View.GONE);
-        muteButton.setVisibility(active?View.VISIBLE:View.GONE);holdButton.setVisibility(active?View.VISIBLE:View.GONE);
+        callIcons.setVisibility(active?View.VISIBLE:View.GONE);
         callButton.setEnabled(ready);
         paintIcon(callButton,callState==0?R.drawable.ic_call:R.drawable.ic_hangup,
             callState==0?"Voice call":callState==1?"Cancel call":callState==2?"Decline call":"End call",false,callState!=0);
         paintIcon(muteButton,localMuted?R.drawable.ic_mic_off:R.drawable.ic_mic,localMuted?"Unmute microphone":"Mute microphone",localMuted,false);
         paintIcon(holdButton,localHeld?R.drawable.ic_resume:R.drawable.ic_hold,localHeld?"Resume call":"Hold call",localHeld,false);
-        callStatus.setText(callState==1?"Calling…":callState==2?"Incoming call":localHeld&&remoteHeld?"Both on hold":localHeld?"On hold":remoteHeld?"Peer put call on hold":localMuted?"Microphone muted":"Voice call active");
+        updateMediaIcons();
         if(newlyReady)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
     }
     private boolean confirmationSent;
@@ -281,7 +336,7 @@ public final class MainActivity extends Activity {
             radarKey="";deviceList.removeAllViews();modeText.setText("Connecting…");
             info.setText("Connection request in progress"+(selectedName.isEmpty()?"":" • "+selectedName)+". Accept Android prompts and the app request. Code comes next.");return;
         }
-        info.setText("Tap a phone to request a connection. The radar shows discovered devices, not their real positions.");
+        info.setText(recovering?(recoverySender?"Recovering the previously authenticated session. Tap the original phone if it is not selected automatically.":"Waiting for the original phone to reconnect. Do not send a new request."):"Tap a phone to request a connection. The radar shows discovered devices, not their real positions.");
         ArrayList<Nearby> peers=new ArrayList<>();
         if(mode.equals("wifi")){
             for(WifiP2pDevice d:wifiPeers.values()){
@@ -335,7 +390,60 @@ public final class MainActivity extends Activity {
         if(peers.isEmpty()){gap(deviceList,8);deviceList.addView(text("Keep both phones on this screen. Open Offline Connect on the other phone.",13,muted,false));}
         else {gap(deviceList,6);for(Nearby peer:peers)peerButton(peer.name+"  •  "+peer.detail,peer.action);}
     }
+    private boolean maybeRecoverPeer(){
+        if(!recovering||!recoverySender||connecting||wifiInvitePending||channel!=null)return false;
+        if(mode.equals("bt")){
+            BluetoothDevice d=RecoveryPlan.select(btPeers,peerBtAddress,peerBtName,x->{try{return x.getName();}catch(Exception denied){return null;}});
+            if(d!=null){connectBluetooth(d);return true;}
+        }else if(mode.equals("wifi")&&wifiConfigured){
+            WifiP2pDevice d=RecoveryPlan.select(wifiPeers,peerWifiAddress,peerWifiName,x->x.deviceName);
+            if(d!=null&&d.status!=WifiP2pDevice.FAILED&&d.status!=WifiP2pDevice.UNAVAILABLE){connectWifi(d);return true;}
+        }
+        return false;
+    }
+    private void disconnectSession(){
+        deliberateClosing=true;forgetRecovery();SecureChannel c=channel;long g=generation;
+        if(c==null||!c.verified()){reset(true);setStatus("Disconnected • choose a connection");return;}
+        Runnable finish=()->{if(g==generation){reset(true);setStatus("Disconnected • choose a connection");}};
+        ui.postDelayed(finish,1000);
+        control.execute(()->{try{c.sendEndSession();}catch(Exception ignored){}ui.post(finish);});
+    }
+    private void forgetRecovery(){
+        recovering=false;recoveryToken++;byte[] old=resumeMaster;resumeMaster=null;if(old!=null)Arrays.fill(old,(byte)0);
+        peerBtAddress="";peerWifiAddress="";peerBtName="";peerWifiName="";recoveryInitial="";
+    }
+    private void beginRecovery(String previous,String reason){
+        boolean resumeExisting=recovering;
+        if(!resumeExisting){recovering=true;recoveryInitial=previous;recoveryRound=0;long token=++recoveryToken;scheduleRecoveryRound(token);}
+        stopTransport(true);
+        long token=recoveryToken;
+        setStatus(reason+" • reconnecting (round "+(recoveryRound+1)+")");
+        ui.postDelayed(()->{if(token==recoveryToken&&recovering&&resumeMaster!=null)startRecoveryRadio(token);},1500);
+    }
+    private void scheduleRecoveryRound(long token){
+        ui.postDelayed(()->{
+            if(!recovering||token!=recoveryToken)return;
+            if(++recoveryRound>=RecoveryPlan.ROUNDS){reset(true);setStatus("Recovery timed out • connect manually");return;}
+            stopTransport(true);setStatus("Switching transport • searching for the verified peer");
+            scheduleRecoveryRound(token);ui.postDelayed(()->{if(token==recoveryToken&&recovering)startRecoveryRadio(token);},1500);
+        },RecoveryPlan.ROUND_MS);
+    }
+    private void startRecoveryRadio(long token){
+        if(token!=recoveryToken||!recovering||!mode.isEmpty())return;
+        String transport=RecoveryPlan.transport(recoveryInitial,recoveryRound);
+        // OS permission/visibility prompts are permitted only while foreground.
+        if(!foreground){setStatus("Recovery paused • reopen Offline Connect");return;}
+        mode=transport;renderPeers();setStatus("Recovering over "+(mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth")+" • select original peer if needed");
+        withPermission(transport,()->{if(token==recoveryToken&&recovering&&mode.equals(transport)){if(transport.equals("wifi"))startWifi();else startBluetooth();}});
+    }
+    private void sendRadioHints(SecureChannel c){
+        if(hintsSent)return;hintsSent=true;
+        String bluetooth="";try{if(bt!=null){String value=bt.getName();if(value!=null)bluetooth=safeName(value);}}catch(Exception ignored){}
+        String wifi=localWifiName,btHint=bluetooth;long g=generation;
+        control.execute(()->{try{if(g==generation&&channel==c)c.sendDeviceHints(wifi,btHint);}catch(Exception e){onFailure(g,"Connection hints",e);}});
+    }
     private void choosePairing(String transport){
+        if(recovering){toast("Cancel recovery with Disconnect before choosing manually.");return;}
         if(channel!=null||connecting||wifiInvitePending){toast("Disconnect the current session first.");return;}
         reset(true);mode=transport;renderPeers();if(transport.equals("wifi"))startWifi();else startBluetooth();
     }
@@ -361,20 +469,25 @@ public final class MainActivity extends Activity {
         f.addAction(BluetoothDevice.ACTION_FOUND);f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
         f.addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION);f.addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
         f.addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION);
+        f.addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,Context.RECEIVER_EXPORTED);else registerReceiver(receiver,f);registered=true;
     }
     private final BroadcastReceiver receiver=new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent i){
             String a=i.getAction();
+            if(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION.equals(a)){
+                try{WifiP2pDevice local=i.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_DEVICE);if(local!=null)localWifiName=safeName(local.deviceName);}catch(RuntimeException ignored){}
+                return;
+            }
             if(BluetoothDevice.ACTION_FOUND.equals(a)&&mode.equals("bt")&&!connecting&&channel==null){
-                try{BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);if(d!=null){btPeers.put(d.getAddress(),d);btSeen.add(d.getAddress());renderPeers();}}catch(RuntimeException ignored){}
+                try{BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);if(d!=null){btPeers.put(d.getAddress(),d);btSeen.add(d.getAddress());renderPeers();maybeRecoverPeer();}}catch(RuntimeException ignored){}
             }else if(BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(a)&&mode.equals("bt")&&!connecting&&channel==null){
-                setStatus("Bluetooth nearby • tap a phone or refresh");renderPeers();
+                setStatus("Bluetooth nearby • tap a phone or refresh");renderPeers();maybeRecoverPeer();
             }else if(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION.equals(a)&&mode.equals("wifi"))requestWifiPeers();
             else if(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(a)&&mode.equals("wifi")){
                 requestWifiInfo();
                 NetworkInfo ni=i.getParcelableExtra(WifiP2pManager.EXTRA_NETWORK_INFO);
-                if(ni!=null&&!ni.isConnected()&&channel!=null){long g=generation;ui.postDelayed(()->{if(g==generation&&channel!=null&&p2p!=null)p2p.requestConnectionInfo(p2pChannel,ci->{if(g==generation&&!ci.groupFormed){reset(false);setStatus("Wi-Fi disconnected • scan again");}});},1500);}
+                if(ni!=null&&!ni.isConnected()&&channel!=null){long g=generation;ui.postDelayed(()->{if(g==generation&&channel!=null&&p2p!=null)p2p.requestConnectionInfo(p2pChannel,ci->{if(g==generation&&!ci.groupFormed)onFailure(g,"Wi-Fi link",new IOException("Group lost"));});},1500);}
             }else if(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION.equals(a)&&mode.equals("wifi")&&i.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE,0)!=WifiP2pManager.WIFI_P2P_STATE_ENABLED)setStatus("Enable Wi-Fi in Android settings");
         }
     };
@@ -386,6 +499,7 @@ public final class MainActivity extends Activity {
             for(BluetoothDevice d:bt.getBondedDevices())btPeers.put(d.getAddress(),d);
             renderPeers();
             io.execute(()->listenBluetooth(g));
+            if(recovering&&recoverySender&&maybeRecoverPeer())return;
             if(bt.getScanMode()!=BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE)makeVisible();
             else{btVisible=true;scanBluetooth(g);}
         }catch(SecurityException e){setStatus("Bluetooth permission needed");}
@@ -428,7 +542,7 @@ public final class MainActivity extends Activity {
         finally{closeQuiet(server);}
     }
     private void connectBluetooth(BluetoothDevice d){
-        if(!mode.equals("bt")||channel!=null||connecting)return;
+        if(!mode.equals("bt")||channel!=null||connecting||(recovering&&!recoverySender))return;
         long g; synchronized(lock){
             if(connecting)return;g=generation;requestOutgoing=true;connecting=true;connectingBt=d;closeQuiet(listener);listener=null;
         }
@@ -456,6 +570,7 @@ public final class MainActivity extends Activity {
         LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);
         if(Build.VERSION.SDK_INT>=28&&lm!=null&&!lm.isLocationEnabled()){setStatus("Turn Location on for Wi-Fi Direct discovery, then retry");return;}
         long g=generation;setStatus("Checking Wi-Fi Direct radio…");
+        if(Build.VERSION.SDK_INT>=29)try{p2p.requestDeviceInfo(p2pChannel,device->{if(device!=null)localWifiName=safeName(device.deviceName);});}catch(RuntimeException ignored){}
         try{
             p2p.requestConnectionInfo(p2pChannel,ci->{
                 if(g!=generation)return;
@@ -484,12 +599,12 @@ public final class MainActivity extends Activity {
     }
     private void requestWifiPeers(){
         long g=generation;
-        try{p2p.requestPeers(p2pChannel,peers->{if(g!=generation||!mode.equals("wifi"))return;wifiPeers.clear();for(WifiP2pDevice d:peers.getDeviceList())wifiPeers.put(d.deviceAddress,d);if(!connecting&&!wifiInvitePending&&channel==null)renderPeers();});}
+        try{p2p.requestPeers(p2pChannel,peers->{if(g!=generation||!mode.equals("wifi"))return;wifiPeers.clear();for(WifiP2pDevice d:peers.getDeviceList())wifiPeers.put(d.deviceAddress,d);if(!connecting&&!wifiInvitePending&&channel==null){renderPeers();maybeRecoverPeer();}});}
         catch(RuntimeException e){setStatus("Wi-Fi peers: "+e.getClass().getSimpleName());}
     }
     private void connectWifi(WifiP2pDevice device){
-        if(!mode.equals("wifi")||!wifiConfigured||connecting||channel!=null||wifiInvitePending)return;
-        wifiInvitePending=true;requestOutgoing=true;wifiInviteTime=SystemClock.elapsedRealtime();selectedName=safeName(device.deviceName);long g=generation;
+        if(!mode.equals("wifi")||!wifiConfigured||connecting||channel!=null||wifiInvitePending||(recovering&&!recoverySender))return;
+        wifiInvitePending=true;requestOutgoing=true;wifiInviteTime=SystemClock.elapsedRealtime();selectedName=safeName(device.deviceName);currentWifiAddress=device.deviceAddress;currentWifiName=selectedName;long g=generation;
         WifiP2pConfig config=new WifiP2pConfig();config.deviceAddress=device.deviceAddress;config.wps.setup=WpsInfo.PBC;config.groupOwnerIntent=-1;
         setStatus("Wi-Fi request sent to "+selectedName+" • accept Android invitation");renderPeers();
         try{
@@ -503,7 +618,7 @@ public final class MainActivity extends Activity {
     private void pollWifi(long g){
         if(g!=generation||!mode.equals("wifi"))return;
         if(wifiInvitePending&&!connecting&&channel==null&&SystemClock.elapsedRealtime()-wifiInviteTime>45000){
-            wifiInvitePending=false;requestOutgoing=false;p2p.cancelConnect(p2pChannel,null);setStatus("Wi-Fi invitation timed out • retry and accept the Android prompt");renderPeers();ui.postDelayed(()->refreshWifi(g),1000);
+            wifiInvitePending=false;requestOutgoing=false;p2p.cancelConnect(p2pChannel,null);setStatus("Wi-Fi invitation timed out • retry and accept the Android prompt");renderPeers();if(recovering){onFailure(g,"Wi-Fi invitation",new IOException("Timed out"));return;}ui.postDelayed(()->refreshWifi(g),1000);
         }
         requestWifiInfo();
         if(!connecting&&!wifiInvitePending&&channel==null){requestWifiPeers();if(++scanCount%12==0)refreshWifi(g);}
@@ -520,6 +635,11 @@ public final class MainActivity extends Activity {
             p2p.requestGroupInfo(p2pChannel,group->{
                 if(g!=generation)return;
                 String iface=group==null?null:group.getInterface();
+                if(group!=null){
+                    WifiP2pDevice candidate=!info.isGroupOwner?group.getOwner():group.getClientList().size()==1?group.getClientList().iterator().next():null;
+                    if(candidate!=null){currentWifiAddress=candidate.deviceAddress;currentWifiName=safeName(candidate.deviceName);}
+                    if(info.isGroupOwner&&group.getOwner()!=null)localWifiName=safeName(group.getOwner().deviceName);
+                }
                 setStatus(info.isGroupOwner?"Wi-Fi group formed • waiting for peer socket":"Wi-Fi group formed • opening peer socket");renderPeers();
                 if(info.isGroupOwner)io.execute(()->listenWifi(g,iface,info.groupOwnerAddress));
                 else io.execute(()->connectWifiSocket(g,info.groupOwnerAddress,iface));
@@ -610,13 +730,21 @@ public final class MainActivity extends Activity {
         ui.postDelayed(timeout,150000);
         try{
             if(g!=generation)throw new IOException("Connection cancelled");
-            String code=PairRequest.negotiate(in,out,requestOutgoing,nickname,(peer,outgoing)->consent(g,peer,outgoing));
-            if(g!=generation||!JoinCode.valid(code))throw new IOException("Code unavailable");
-            session=SecureChannel.openWithCode(in,out,socket,initiator,nickname,code);
+            final boolean resuming=recovering;
+            byte[] master=resuming?resumeMaster:null;
+            if(resuming&&master==null)throw new IOException("Recovery cancelled");
+            byte[] fresh=ResumeHandshake.negotiate(in,out,initiator,master==null?null:master.clone());
+            if(g!=generation)throw new IOException("Connection cancelled");
+            if(resuming){if(fresh==null)throw new IOException("Recovery authentication missing");session=SecureChannel.openWithSecret(in,out,socket,initiator,nickname,fresh);Arrays.fill(fresh,(byte)0);}
+            else{
+                String code=PairRequest.negotiate(in,out,requestOutgoing,nickname,(peer,outgoing)->consent(g,peer,outgoing));
+                if(g!=generation||!JoinCode.valid(code))throw new IOException("Code unavailable");
+                session=SecureChannel.openWithCode(in,out,socket,initiator,nickname,code);
+            }
             session.confirm();
             synchronized(lock){if(g!=generation){session.close();return;}channel=session;pending=null;connecting=false;}
             SecureChannel current=session;
-            ui.post(()->{if(g!=generation)return;confirmationSent=false;chat.clear();chatList.removeAllViews();chatList.addView(text("Start your private conversation with a message.",14,muted,false));
+            ui.post(()->{if(g!=generation)return;confirmationSent=false;hintsSent=false;if(!resuming){chat.clear();chatList.removeAllViews();chatList.addView(text("Start your private conversation with a message.",14,muted,false));}
                 status.setText(label+" connected • authenticating");renderPeers();refreshConnection();});
             while(g==generation){
                 SecureChannel.Event e=session.read();
@@ -625,6 +753,8 @@ public final class MainActivity extends Activity {
                     if(g!=generation||channel!=current)return;
                     if(e.type==SecureChannel.READY){showVerified(current,label);}
                     else if(e.type==SecureChannel.TEXT){addBubble(current.peerName,e.text,true);}
+                    else if(e.type==SecureChannel.DEVICE_HINTS){String[] hints=e.text.split("\\n",-1);if(hints.length==2){if(!hints[0].isEmpty())peerWifiName=safeName(hints[0]);if(!hints[1].isEmpty())peerBtName=safeName(hints[1]);}}
+                    else if(e.type==SecureChannel.SESSION_END){reset(true);setStatus("Peer disconnected");}
                     else handleCallEvent(e);
                 });
             }
@@ -637,7 +767,18 @@ public final class MainActivity extends Activity {
         control.execute(()->{try{c.confirm();ui.post(()->{if(g==generation&&channel==c)showVerified(c,mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth");});}catch(Exception e){onFailure(g,"Verification",e);}});
     }
     private void showVerified(SecureChannel c,String label){
-        if(c.verified()){if(mode.equals("bt"))rememberBt(connectingBt);pairingCode=null;status.setText("Connected • "+c.peerName+" • "+label);verifyPanel.setVisibility(View.GONE);renderPeers();}
+        if(c.verified()){
+            boolean recovered=recovering;
+            if(!recovered&&resumeMaster==null){resumeMaster=c.recoveryKey();recoverySender=requestOutgoing;sessionStart=SystemClock.elapsedRealtime();}
+            if(mode.equals("bt")){
+                rememberBt(connectingBt);
+                if(connectingBt!=null)try{peerBtAddress=connectingBt.getAddress();peerBtName=safeName(connectingBt.getName());}catch(RuntimeException ignored){}
+            }else{if(!currentWifiAddress.isEmpty())peerWifiAddress=currentWifiAddress;if(!currentWifiName.isEmpty())peerWifiName=currentWifiName;}
+            recovering=false;recoveryToken++;pairingCode=null;sendRadioHints(c);
+            String result=(recovered?"Reconnected":"Connected")+" • "+c.peerName+" • "+label;
+            status.setText(result);logStage(result);if(recovered)toast("Reconnected. Start a new call if needed.");
+            verifyPanel.setVisibility(View.GONE);renderPeers();
+        }
         else status.setText("Authenticating join code…");
         refreshConnection();
     }
@@ -662,6 +803,36 @@ public final class MainActivity extends Activity {
             callId=id;callState=1;refreshConnection();setStatus("Calling "+c.peerName+"…");signalCall(SecureChannel.CALL_OFFER,id);
             long expected=id;ui.postDelayed(()->{if(callId==expected&&callState==1)endCall(true,"No answer");},30000);
         });
+    }
+    private void updateMediaIcons(){
+        VoiceAudio audio=voice;
+        boolean active=channel!=null&&channel.verified()&&callState==3&&audio!=null;
+        boolean speaker=active&&audio.isSpeaker(),ptt=active&&audio.isPushToTalk(),talking=ptt&&audio.isTalking();
+        talkButton.setVisibility(ptt?View.VISIBLE:View.GONE);talkButton.setEnabled(ptt&&!localHeld&&!remoteHeld&&!localMuted);
+        paintIcon(speakerButton,R.drawable.ic_speaker,speaker?"Turn speakerphone off":"Turn speakerphone on",speaker,false);
+        paintIcon(volumeButton,R.drawable.ic_volume,"Call volume",false,false);
+        paintIcon(walkieButton,R.drawable.ic_walkie,ptt?"Return to voice call":"Walkie-talkie mode",ptt,false);
+        paintIcon(talkButton,R.drawable.ic_mic,"Hold to talk",talking,false);
+        callStatus.setText(callState==1?"Calling…":callState==2?"Incoming call":localHeld&&remoteHeld?"Both on hold":localHeld?"On hold":remoteHeld?"Peer put call on hold":localMuted?"Microphone muted":ptt?(talking?"Transmitting":"Walkie-talkie • hold microphone to talk"):"Voice call active");
+    }
+    private void toggleSpeaker(){
+        VoiceAudio audio=voice;if(callState!=3||audio==null)return;
+        if(!audio.setSpeaker(!audio.isSpeaker()))toast("Speaker route unavailable on this phone");
+        updateMediaIcons();ui.postDelayed(()->{if(voice==audio)updateMediaIcons();},500);
+    }
+    private void showCallVolume(){
+        VoiceAudio audio=voice;if(callState!=3||audio==null)return;
+        LinearLayout box=vertical();padding(box,24,14);TextView pct=text(Math.round(audio.getVolume()*100)+"%",18,fg,true);pct.setGravity(Gravity.CENTER);box.addView(pct);
+        SeekBar bar=new SeekBar(this);bar.setMax(100);bar.setProgress(Math.round(audio.getVolume()*100));box.addView(bar);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int value,boolean fromUser){pct.setText(value+"%");if(voice==audio)audio.setVolume(value/100f);}});
+        dialog().setTitle("Call volume").setView(box).setPositiveButton("Done",null).show();
+    }
+    private void toggleWalkie(){
+        VoiceAudio audio=voice;if(callState!=3||audio==null)return;
+        boolean enable=!audio.isPushToTalk();audio.setTalking(false);audio.setPushToTalk(enable);
+        if(enable)signalCall(SecureChannel.CALL_PTT_ON,callId);
+        else toast("Voice call mode. Your peer can leave walkie-talkie mode separately.");
+        updateMediaIcons();
     }
     private void toggleMute(){
         if(callState!=3||voice==null)return;
@@ -693,6 +864,7 @@ public final class MainActivity extends Activity {
         }else if(e.callId==callId&&callId!=0){
             if(e.type==SecureChannel.CALL_ACCEPT&&callState==1)startVoice();
             else if(e.type==SecureChannel.CALL_END)endCall(false,"Remote call ended");
+            else if(callState==3&&e.type==SecureChannel.CALL_PTT_ON&&voice!=null){voice.setTalking(false);voice.setPushToTalk(true);updateMediaIcons();toast("Peer enabled walkie-talkie mode");}
             else if(callState==3&&(e.type==SecureChannel.CALL_HOLD||e.type==SecureChannel.CALL_RESUME)){
                 remoteHeld=e.type==SecureChannel.CALL_HOLD;applyMediaControls();
             }
@@ -719,7 +891,8 @@ public final class MainActivity extends Activity {
         if(callButton!=null)refreshConnection();
     }
     @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);buildUi();}
-    @Override protected void onStart(){super.onStart();foreground=true;}
+    @Override protected void onStart(){super.onStart();foreground=true;if(recovering&&mode.isEmpty())startRecoveryRadio(recoveryToken);}
+    @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(!hasFocus&&voice!=null){voice.setTalking(false);if(talkButton!=null)updateMediaIcons();}}
     @Override protected void onStop(){foreground=false;if(callState!=0)endCall(true,"Call ended while app was in background");super.onStop();}
     private void addBubble(String who,String msg,boolean store){
         if(store){chat.add(new String[]{who,msg});if(chat.size()==1)chatList.removeAllViews();if(chat.size()>200){chat.remove(0);if(chatList.getChildCount()>0)chatList.removeViewAt(0);}}
@@ -732,15 +905,19 @@ public final class MainActivity extends Activity {
         if(store)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
     }
     private void onFailure(long g,String where,Exception e){
-        ui.post(()->{if(g!=generation||isFinishing())return;reset(true);
-            setStatus(where+" ended • scan again ("+(e instanceof SecurityException?"permission needed":e instanceof java.security.GeneralSecurityException?"authentication failed":e instanceof java.net.SocketTimeoutException||e instanceof TimeoutException?"connection timed out":e instanceof IOException && e.getMessage()!=null?safeName(e.getMessage()):e.getClass().getSimpleName())+")");renderPeers();refreshConnection();});
+        ui.post(()->{if(g!=generation||isFinishing())return;
+            String problem=where+" ended ("+(e instanceof SecurityException?"permission needed":e instanceof java.security.GeneralSecurityException?"authentication failed":e instanceof java.net.SocketTimeoutException||e instanceof TimeoutException?"connection timed out":e instanceof IOException&&e.getMessage()!=null?safeName(e.getMessage()):e.getClass().getSimpleName())+")";
+            logStage(problem);
+            if(!deliberateClosing&&autoRecovery&&resumeMaster!=null&&!mode.isEmpty()){beginRecovery(mode,problem);return;}
+            reset(true);setStatus(problem+" • scan again");renderPeers();refreshConnection();});
     }
-    private void reset(boolean removeGroup){
+    private void reset(boolean removeGroup){forgetRecovery();deliberateClosing=false;stopTransport(removeGroup);}
+    private void stopTransport(boolean removeGroup){
         endCall(false,null);
         synchronized(lock){generation++;connecting=false;closeQuiet(channel);channel=null;closeQuiet(pending);pending=null;closeQuiet(listener);listener=null;}
         CompletableFuture<String> decision=pairDecision;pairDecision=null;if(decision!=null)decision.complete(null);
         if(pairDialog!=null){pairDialog.dismiss();pairDialog=null;}
-        wifiStarting=false;wifiConfigured=false;btVisible=false;connectingBt=null;confirmationSent=false;wifiInvitePending=false;pairingCode=null;requestOutgoing=false;selectedName="";scanCount=0;btSeen.clear();
+        hintsSent=false;currentWifiAddress="";currentWifiName="";wifiStarting=false;wifiConfigured=false;btVisible=false;connectingBt=null;confirmationSent=false;wifiInvitePending=false;pairingCode=null;requestOutgoing=false;selectedName="";scanCount=0;btSeen.clear();
         if(bt!=null)try{bt.cancelDiscovery();}catch(Exception ignored){}
         if(p2p!=null&&p2pChannel!=null&&mode.equals("wifi"))try{p2p.stopPeerDiscovery(p2pChannel,null);p2p.clearLocalServices(p2pChannel,null);p2p.clearServiceRequests(p2pChannel,null);if(removeGroup){p2p.cancelConnect(p2pChannel,null);p2p.removeGroup(p2pChannel,null);}}catch(Exception ignored){}
         mode="";btPeers.clear();wifiPeers.clear();if(deviceList!=null){renderPeers();refreshConnection();}

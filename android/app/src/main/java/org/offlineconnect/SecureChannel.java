@@ -16,34 +16,39 @@ import javax.crypto.spec.*;
  * No unauthenticated chat is delivered. Not an audited secure messenger.
  */
 public final class SecureChannel implements Closeable {
-    public static final int READY=1, TEXT=2, CALL_OFFER=3, CALL_ACCEPT=4, CALL_END=5, CALL_AUDIO=6, CALL_HOLD=7, CALL_RESUME=8;
+    public static final int READY=1, TEXT=2, CALL_OFFER=3, CALL_ACCEPT=4, CALL_END=5, CALL_AUDIO=6, CALL_HOLD=7, CALL_RESUME=8, DEVICE_HINTS=9, SESSION_END=10, CALL_PTT_ON=11;
     public static final int MAX_TEXT=8192, MAX_FRAME=MAX_TEXT+32;
     private static final byte[] MAGIC="OFFLINE-CONNECT/3".getBytes(StandardCharsets.US_ASCII);
     private final DataInputStream in;
     private final DataOutputStream out;
     private final Closeable transport;
-    private final byte[] sendKey, receiveKey, transcript;
+    private final byte[] sendKey, receiveKey, transcript, recoveryKey;
     public final String peerName, verificationCode;
     private long tx, rx;
     private volatile boolean localReady, remoteReady, closed;
     private final Object sendLock=new Object();
     private SecureChannel(DataInputStream in,DataOutputStream out,Closeable transport,
-                          byte[] sendKey,byte[] receiveKey,byte[] transcript,String name,String code){
+                          byte[] sendKey,byte[] receiveKey,byte[] transcript,byte[] recoveryKey,String name,String code){
         this.in=in;this.out=out;this.transport=transport;this.sendKey=sendKey;this.receiveKey=receiveKey;
-        this.transcript=transcript;peerName=name;verificationCode=code;
+        this.transcript=transcript;this.recoveryKey=recoveryKey;peerName=name;verificationCode=code;
     }
     public static SecureChannel open(InputStream input, OutputStream output, Closeable transport,
                                      boolean initiator, String localName)throws IOException,GeneralSecurityException{
-        return openInternal(input,output,transport,initiator,localName,null);
+        return openInternal(input,output,transport,initiator,localName,null,null);
     }
     public static SecureChannel openWithCode(InputStream input, OutputStream output, Closeable transport, boolean initiator, String localName,String joinCode)throws IOException,GeneralSecurityException{
         if(!JoinCode.valid(joinCode))throw new GeneralSecurityException("Eight digits required");
-        return openInternal(input,output,transport,initiator,localName,joinCode);
+        return openInternal(input,output,transport,initiator,localName,joinCode,null);
     }
-    private static SecureChannel openInternal(InputStream input, OutputStream output, Closeable transport, boolean initiator,String localName,String joinCode)throws IOException,GeneralSecurityException{
+    static SecureChannel openWithSecret(InputStream input,OutputStream output,Closeable transport,boolean initiator,String name,byte[] sessionKey)throws IOException,GeneralSecurityException{
+        if(sessionKey==null||sessionKey.length!=32)throw new GeneralSecurityException("Recovery key required");
+        return openInternal(input,output,transport,initiator,name,null,sessionKey);
+    }
+    byte[] recoveryKey(){if(!verified())throw new IllegalStateException("Not verified");return recoveryKey.clone();}
+    private static SecureChannel openInternal(InputStream input, OutputStream output, Closeable transport, boolean initiator,String localName,String joinCode,byte[] sessionKey)throws IOException,GeneralSecurityException{
         DataInputStream in=new DataInputStream(new BufferedInputStream(input));
         DataOutputStream out=new DataOutputStream(new BufferedOutputStream(output));
-        byte[] authenticated=joinCode==null?null:JoinCode.agree(in,out,initiator,joinCode);
+        byte[] authenticated=joinCode==null?(sessionKey==null?null:sessionKey.clone()):JoinCode.agree(in,out,initiator,joinCode);
         KeyPairGenerator gen=KeyPairGenerator.getInstance("EC");
         gen.initialize(new ECGenParameterSpec("secp256r1"));
         KeyPair kp=gen.generateKeyPair();
@@ -72,13 +77,13 @@ public final class SecureChannel implements Closeable {
         else { byte[] combined=hmac(authenticated,shared);prk=hmac(transcript,combined);Arrays.fill(authenticated,(byte)0);Arrays.fill(combined,(byte)0); }
         Arrays.fill(shared,(byte)0);
         byte[] c2s=expand(prk,"OC1 initiator-to-responder"),s2c=expand(prk,"OC1 responder-to-initiator");
-        byte[] sas=expand(prk,"OC1 human verification");
+        byte[] sas=expand(prk,"OC1 human verification"), recovery=expand(prk,"OC7 memory-only reconnect");
         Arrays.fill(prk,(byte)0);
         StringBuilder code=new StringBuilder();
         for(int i=0;i<8;i++){if(i>0&&i%2==0)code.append(' ');code.append(String.format(java.util.Locale.ROOT,"%02X",sas[i]&255));}
         String display=new String(remoteName,StandardCharsets.UTF_8).replaceAll("[\\p{Cntrl}\\p{Cf}]","").trim();
         if(display.isEmpty())display="Nearby device";
-        return new SecureChannel(in,out,transport,initiator?c2s:s2c,initiator?s2c:c2s,transcript,display,code.toString());
+        return new SecureChannel(in,out,transport,initiator?c2s:s2c,initiator?s2c:c2s,transcript,recovery,display,code.toString());
     }
     private static byte[] hmac(byte[] key,byte[] data)throws GeneralSecurityException{
         Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(key,"HmacSHA256"));return m.doFinal(data);
@@ -118,14 +123,21 @@ public final class SecureChannel implements Closeable {
         if(b.length==0||b.length>MAX_TEXT)throw new IOException("Message is empty or too long");
         writeFrame(TEXT,b);
     }
+    private static boolean isCallKind(int kind){return (kind>=CALL_OFFER&&kind<=CALL_RESUME)||kind==CALL_PTT_ON;}
     public void sendCall(int kind,long id,byte[] audio)throws IOException,GeneralSecurityException{
-        if(!verified()||id==0||kind<CALL_OFFER||kind>CALL_RESUME||
+        if(!verified()||id==0||!isCallKind(kind)||
            (kind==CALL_AUDIO?(audio==null||audio.length!=VoiceCodec.SAMPLES):audio!=null))
             throw new IOException("Invalid call frame");
         ByteBuffer data=ByteBuffer.allocate(8+(audio==null?0:audio.length)).putLong(id);
         if(audio!=null)data.put(audio);
         writeFrame(kind,data.array());
     }
+    void sendDeviceHints(String wifi,String bluetooth)throws IOException,GeneralSecurityException{
+        if(!verified())throw new IOException("Unverified hints");
+        byte[] body=(wifi.replace("\n"," ")+"\n"+bluetooth.replace("\n"," ")).getBytes(StandardCharsets.UTF_8);
+        if(body.length>512)throw new IOException("Hints too long");writeFrame(DEVICE_HINTS,body);
+    }
+    void sendEndSession()throws IOException,GeneralSecurityException{if(verified())writeFrame(SESSION_END,new byte[0]);}
     public Event read()throws IOException,GeneralSecurityException{
         if(closed||rx==Long.MAX_VALUE)throw new EOFException("Channel closed");
         byte[] encrypted=readBytes(in,MAX_FRAME);
@@ -135,7 +147,9 @@ public final class SecureChannel implements Closeable {
         if(plain[0]==TEXT&&verified()&&plain.length>1&&plain.length<=MAX_TEXT+1)
             return new Event(TEXT,new String(plain,1,plain.length-1,StandardCharsets.UTF_8));
         int kind=plain[0];
-        if(verified()&&kind>=CALL_OFFER&&kind<=CALL_RESUME&&plain.length==9+(kind==CALL_AUDIO?VoiceCodec.SAMPLES:0)){
+        if(verified()&&kind==SESSION_END&&plain.length==1)return new Event(SESSION_END,"");
+        if(verified()&&kind==DEVICE_HINTS&&plain.length>1&&plain.length<=513)return new Event(DEVICE_HINTS,new String(plain,1,plain.length-1,StandardCharsets.UTF_8));
+        if(verified()&&isCallKind(kind)&&plain.length==9+(kind==CALL_AUDIO?VoiceCodec.SAMPLES:0)){
             long id=ByteBuffer.wrap(plain,1,8).getLong();
             if(id!=0)return new Event(kind,"",id,kind==CALL_AUDIO?Arrays.copyOfRange(plain,9,plain.length):null);
         }

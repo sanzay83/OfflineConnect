@@ -1,7 +1,7 @@
-# Offline Connect — Android v0.6.0
+# Offline Connect — Android v0.7.0
 A free, open-source offline communicator. Android first (Android 8.0 / API 26 and newer), iPhone later.
 
-**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.6 on both phones; the authenticated call-control protocol is not compatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
+**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.7 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
 
 ## Nearby radar and request-first pairing
 1. Open the app on both phones; choose the same radio. For Bluetooth approve visibility and any system pairing prompt. For Wi-Fi Direct turn on Wi-Fi and Location, and grant Nearby Devices permission. Mobile data can be off.
@@ -9,6 +9,15 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 3. Accept Android's connection invitation if prompted. The receiving app then displays a connection request. Accept only the person you expect.
 4. Only after acceptance, the receiver sees an eight-digit code (including leading zeros). Share it in person. The sender's input prompt appears after acceptance. Enter the code on the requesting phone.
 5. Once the code is authenticated and both peers are ready, send messages or tap Voice call. If a request fails, choose the radio again; codes are fresh per request. If both phones tap each other simultaneously, retry with only one sender.
+
+## Changes in v0.7
+- Speakerphone button selects the Android communication route when supported. The call volume slider changes only that session's playback gain; mute and hold remain independent. Call icons stay compact.
+- Walkie-talkie icon on an active one-to-one call enables push-to-talk on both peers. Hold the microphone icon to transmit, then release to listen. Leaving walkie-talkie mode opens only the local mic with explicit user action; the peer chooses independently. Hold/mute cancels any press.
+- Group voice (Bluetooth beta): open Group voice, one phone hosts and up to three guests join. Each guest accepts and authenticates with a separate eight-digit code. The host decrypts and mixes audio using bounded four-frame per-source/per-peer queues; encrypted links to the host, **not group end-to-end encryption between guests**. Only a trusted host should be used. All phones must remain in the group screen. Initial Android Bluetooth bonding/visibility may be required.
+- Auto recovery keeps the existing chat in RAM after an unexpected link loss, pauses calls, and attempts three bounded rounds (42 seconds per round): original transport, alternate, original. Uses fresh challenge/response with a 256-bit key derived from the previous mutually authenticated session, then a fresh ECDH channel. No automatic connection to an unknown identity and no silent downgrade to a new code pairing. Explicit disconnect signals session end and erases the recovery key. Process death, timeouts, denied permissions or absent peer can require fresh pairing. No persisted identity or automatic call/microphone restart.
+- Transport hints are exchanged only within a verified session; remembered radio address or unique radio name is used only to select a candidate. If the alternate radio lacks permission, the system may ask for it. If the device cannot be identified, the original requester can select the peer manually; cryptographic proof is still mandatory. Recovery is bounded and foreground-oriented, not seamless background handoff or autonomous mesh.
+- Connection diagnostics show enabled radio state, discovered peer counts, session status, recovery round and last 20 connection-stage messages for copyable troubleshooting. No codes or key material logged; device nicknames may appear. Open from discovery, or long-press the connection label during chat.
+- Existing v0.6 direct calls were confirmed working by the user. V0.7 compiles and passes software checks for group mixing/relay, authenticated recovery, PTT and the prior pairing/voice paths. Speakerphone routing, group radio concurrency, auto radio switching and actual call quality still need multi-phone testing.
 
 ## Changes in v0.6
 - Connected screen shows only chat, peer name, connection indicator and fixed icon-only call/disconnect toolbar. The discovery screen, app header and large action buttons are hidden during verified chat.
@@ -34,7 +43,7 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 The GitHub Pages browser app is a separate WebRTC prototype. A static offline page has no local discovery/signaling mechanism to resolve an eight-digit code. A phone-hosted local signaling helper could enable a code-based browser flow in a future release; no internet signaling service is added. Browser v0.2 still uses QR-based exchange and is not compatible with this native code protocol.
 
 ## Roadmap
-Next: verify voice and Wi-Fi Direct on real phones, reliable reconnection and privacy controls; then encrypted groups/relaying, file transfers and video. Keep the app focused on messaging and calls. No guarantee of communication beyond radio range.
+Next: validate v0.7 recovery and multi-phone voice on actual hardware; then file transfers, full group messaging, and video. Keep the app focused on messaging and calls. No guarantee of communication beyond radio range.
 
 ## Build
 Open the project in Android Studio with JDK 17+, Android SDK 35, AGP 8.7.3 and Gradle 8.9. Run the app configuration or `gradle assembleDebug`.
