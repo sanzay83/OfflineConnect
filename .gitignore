@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+**/private-sign/
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.apk
+**/local.properties

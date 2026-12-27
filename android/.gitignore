@@ -1,0 +1,10 @@
+.gradle/
+local.properties
+build/
+out/
+tools/
+private-sign/
+release/
+*.jks
+*.keystore
+*.apk

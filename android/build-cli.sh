@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+ANDROID_JAR="${ANDROID_JAR:-$PWD/tools/platform/android-35/android.jar}"
+BUILD_TOOLS="${BUILD_TOOLS:-$PWD/tools/build-tools/android-15}"
+ECJ_JAR="${ECJ_JAR:-$PWD/tools/ecj.jar}"
+SIGN_KEY="${SIGN_KEY:-$PWD/private-sign/offline-connect.p12}"
+SIGN_ALIAS=offline-connect
+mkdir -p out/classes out/gen out/dex out/test release
+rm -rf out/classes out/gen out/dex out/test
+mkdir -p out/classes out/gen out/dex out/test
+python3 - <<'PY'
+from pathlib import Path
+p=Path('app/src/main/AndroidManifest.xml').read_text()
+p=p.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">','<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.offlineconnect" android:versionCode="1" android:versionName="0.1.0">\n <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>',1)
+Path('out/AndroidManifest.xml').write_text(p)
+PY
+"$BUILD_TOOLS/aapt2" compile --dir app/src/main/res -o out/resources.zip
+"$BUILD_TOOLS/aapt2" link -o out/base.apk -I "$ANDROID_JAR" --manifest out/AndroidManifest.xml --java out/gen --auto-add-overlay out/resources.zip
+java -jar "$ECJ_JAR" -source 8 -target 8 -encoding UTF-8 -classpath "$ANDROID_JAR" -d out/classes $(find app/src/main/java out/gen -name '*.java') >out/compile.log 2>&1
+java -jar "$ECJ_JAR" -source 8 -target 8 -encoding UTF-8 -d out/test app/src/main/java/org/offlineconnect/SecureChannel.java tests/ProtocolTest.java >out/test-compile.log 2>&1
+java -cp out/test org.offlineconnect.ProtocolTest | tee out/protocol-test.txt
+"$BUILD_TOOLS/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output out/dex $(find out/classes -name '*.class')
+cp out/base.apk out/unsigned.apk
+(cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
+"$BUILD_TOOLS/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
+# Create the signing key once, and keep it outside all published source and artifacts.
+if [[ ! -f "$SIGN_KEY" ]]; then
+  mkdir -p "$(dirname "$SIGN_KEY")"; chmod 700 "$(dirname "$SIGN_KEY")"
+  read -r -s -p "New local signing password: " OFFLINE_SIGN_PASSWORD; echo; export OFFLINE_SIGN_PASSWORD
+  keytool -genkeypair -keystore "$SIGN_KEY" -storetype PKCS12 -storepass:env OFFLINE_SIGN_PASSWORD -alias "$SIGN_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Offline Connect Development'
+  chmod 600 "$SIGN_KEY"
+fi
+if [[ -z "${OFFLINE_SIGN_PASSWORD:-}" ]]; then read -r -s -p "Signing password: " OFFLINE_SIGN_PASSWORD; echo; export OFFLINE_SIGN_PASSWORD; fi
+"$BUILD_TOOLS/apksigner" sign --ks "$SIGN_KEY" --ks-key-alias "$SIGN_ALIAS" --ks-pass env:OFFLINE_SIGN_PASSWORD --out release/Offline-Connect-0.1.0.apk out/aligned.apk
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/Offline-Connect-0.1.0.apk | tee out/apk-verification.txt
+"$BUILD_TOOLS/zipalign" -c -p 4 release/Offline-Connect-0.1.0.apk
+"$BUILD_TOOLS/aapt" dump badging release/Offline-Connect-0.1.0.apk >out/apk-badging.txt
+unzip -t release/Offline-Connect-0.1.0.apk | tail -1
