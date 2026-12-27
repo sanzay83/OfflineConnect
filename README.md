@@ -1,8 +1,11 @@
-# Offline Connect — v0.2 browser / v0.1 Android
+# Offline Connect — v0.2 browser / v0.2 Android
 
 [Browser app](https://sanzay83.github.io/OfflineConnect/) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
 
 Free and open-source, Apache-2.0. Both versions are early development prototypes, not independently audited or field tested.
+
+## Native Android: eight-digit join code
+Android v0.2 changes native pairing to **Create 8-digit code / Enter 8-digit code**. Select the same transport on both phones (Wi-Fi Direct or Bluetooth); no QR is used in the native flow. Codes expire after three minutes and are authenticated with J-PAKE before encrypted messaging. See the Android field-test guide. The previous Android version cannot pair with v0.2. Physical radio pairing has not yet been tested.
 
 ## Browser companion
 A static local-network messenger, no account required in the app itself. Open the same app on both phones or laptops before going offline. No separate router is required: one Android phone can create a hotspot with mobile data off, if supported by the device, and the other phone or laptop can join it. This depends on the operating system, hotspot and browser permitting peer communication. Native Android is still needed for true Wi-Fi Direct or Bluetooth without hotspot setup.
@@ -15,7 +18,7 @@ A static local-network messenger, no account required in the app itself. Open th
 5. Send a text message in each direction. Try an accepted file up to 10 MB; receiver can save it manually after SHA-256 integrity checking. No file is opened automatically.
 6. Keep both tabs open. Try with mobile data disabled. If the connection fails, confirm both devices share the same hotspot and local-network permission is enabled. Some hotspots cannot resolve browser-masked mDNS addresses. Under Connection troubleshooting, each user can optionally enter their own private IPv4 from Wi-Fi/network settings before pairing; this shares additional direct host candidates only with their chosen peer. Use the local gateway address from the connected device’s Wi-Fi details for the hotspot host only if confirmed, not an arbitrary address. This cannot fix hotspot isolation or OS policy blocking direct traffic. Copy connection report provides candidate counts and connection states without including pairing codes or local IP addresses.
 
-**An 8-character code alone cannot establish a serverless browser link.** WebRTC still requires an offer/answer exchange containing network and session negotiation data. QR scanning exchanges these directly; the 8-character code is only for peer verification, not a room lookup. The native Android app instead uses Bluetooth and Wi-Fi Direct device discovery.
+**An 8-character code alone cannot establish a serverless browser link.** WebRTC still requires an offer/answer exchange containing network and session negotiation data. QR scanning exchanges these directly; the 8-character code is only for peer verification, not a room lookup. The native Android app now uses Bluetooth and Wi-Fi Direct service discovery with an eight-digit numeric join code. A future local signaling helper would be needed for a code-only browser flow.
 
 A hosted HTTPS copy can install a PWA cache after first load. The standalone HTML bundles all program files and can be distributed directly without sign-in or internet; local file execution and camera permissions vary among browsers, so use the paste method where scanning is unavailable. The static web source is in `docs/`, suitable for GitHub Pages from main /docs or any static HTTPS host. The standalone HTML is also available in that folder. The offline app is one-to-one only and uses WebRTC with `iceServers:[]`, no public STUN/TURN, no external backend, no analytics, no ads. Only local/private/mDNS host candidates are allowed. Its browser-to-browser DTLS channel is encrypted; peer verification hashes the exact offer and answer. It is a development prototype, not independently audited, not a substitute for emergency communications.
 

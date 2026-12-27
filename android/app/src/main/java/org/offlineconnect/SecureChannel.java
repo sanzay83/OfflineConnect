@@ -34,8 +34,16 @@ public final class SecureChannel implements Closeable {
     }
     public static SecureChannel open(InputStream input, OutputStream output, Closeable transport,
                                      boolean initiator, String localName)throws IOException,GeneralSecurityException{
+        return openInternal(input,output,transport,initiator,localName,null);
+    }
+    public static SecureChannel openWithCode(InputStream input, OutputStream output, Closeable transport, boolean initiator, String localName,String joinCode)throws IOException,GeneralSecurityException{
+        if(!JoinCode.valid(joinCode))throw new GeneralSecurityException("Eight digits required");
+        return openInternal(input,output,transport,initiator,localName,joinCode);
+    }
+    private static SecureChannel openInternal(InputStream input, OutputStream output, Closeable transport, boolean initiator,String localName,String joinCode)throws IOException,GeneralSecurityException{
         DataInputStream in=new DataInputStream(new BufferedInputStream(input));
         DataOutputStream out=new DataOutputStream(new BufferedOutputStream(output));
+        byte[] authenticated=joinCode==null?null:JoinCode.agree(in,out,initiator,joinCode);
         KeyPairGenerator gen=KeyPairGenerator.getInstance("EC");
         gen.initialize(new ECGenParameterSpec("secp256r1"));
         KeyPair kp=gen.generateKeyPair();
@@ -58,7 +66,10 @@ public final class SecureChannel implements Closeable {
         // The role byte and length-prefixed fields bind both ends to one transcript.
         sha.update(initiator?ours:theirs);sha.update(initiator?theirs:ours);
         byte[] transcript=sha.digest();
-        byte[] shared=agreement.generateSecret(), prk=hmac(transcript,shared);
+        byte[] shared=agreement.generateSecret();
+        byte[] prk;
+        if(authenticated==null)prk=hmac(transcript,shared);
+        else { byte[] combined=hmac(authenticated,shared);prk=hmac(transcript,combined);Arrays.fill(authenticated,(byte)0);Arrays.fill(combined,(byte)0); }
         Arrays.fill(shared,(byte)0);
         byte[] c2s=expand(prk,"OC1 initiator-to-responder"),s2c=expand(prk,"OC1 responder-to-initiator");
         byte[] sas=expand(prk,"OC1 human verification");
