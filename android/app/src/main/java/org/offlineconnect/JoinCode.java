@@ -8,7 +8,7 @@ import java.util.*;
 import org.bouncycastle.crypto.agreement.jpake.*;
 
 /** Eight-digit one-use password, authenticated through J-PAKE (RFC 8236).
- * Only its first two digits are used as a local discovery hint.
+ * In v0.4 the whole code remains undisclosed; legacy hint helpers are retained only for tests.
  */
 final class JoinCode {
     private static final SecureRandom RANDOM=new SecureRandom();
