@@ -1,10 +1,12 @@
 # Offline Connect — v0.2 browser / v0.2 Android
 
-[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
+[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.2.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.2.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
 
 Free and open-source, Apache-2.0. Both versions are early development prototypes, not independently audited or field tested.
 
 ## Native Android: eight-digit join code
+SHA-256 (APK): `2d20e3df87fe3c35b163be1b228b47adff562ab992acfe806a0534d856d29ef6`.
+
 Android v0.2 changes native pairing to **Create 8-digit code / Enter 8-digit code**. Select the same transport on both phones (Wi-Fi Direct or Bluetooth); no QR is used in the native flow. Codes expire after three minutes and are authenticated with J-PAKE before encrypted messaging. See the Android field-test guide. The previous Android version cannot pair with v0.2. Physical radio pairing has not yet been tested.
 
 ## Browser companion
