@@ -1,7 +1,7 @@
-# Offline Connect — Android v0.4.0
+# Offline Connect — Android v0.5.0
 A free, open-source offline communicator. Android first (Android 8.0 / API 26 and newer), iPhone later.
 
-**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.4 on both phones; older releases use an incompatible pairing flow. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
+**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.5 on both phones for the latest interface; v0.5 retains the v0.4 transport and pairing protocol. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
 
 ## Nearby radar and request-first pairing
 1. Open the app on both phones; choose the same radio. For Bluetooth approve visibility and any system pairing prompt. For Wi-Fi Direct turn on Wi-Fi and Location, and grant Nearby Devices permission. Mobile data can be off.
@@ -9,6 +9,12 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 3. Accept Android's connection invitation if prompted. The receiving app then displays a connection request. Accept only the person you expect.
 4. Only after acceptance, the receiver sees an eight-digit code (including leading zeros). Share it in person. The sender's input prompt appears after acceptance. Enter the code on the requesting phone.
 5. Once the code is authenticated and both peers are ready, send messages or tap Voice call. If a request fails, choose the radio again; codes are fresh per request. If both phones tap each other simultaneously, retry with only one sender.
+
+## Changes in v0.5
+- Redesigned native interface with an indigo palette, improved light/dark themes, local profile card, selected connection type, peer radar, and device count.
+- Request-first pairing is preserved. Code display and numeric input are larger and easier to read. Nearby results no longer recreate radar buttons on unchanged scans.
+- Discovery controls are hidden in verified conversations; chat has distinct outgoing/incoming bubbles and a dedicated composer, call and disconnect controls.
+- Transport, authenticated pairing, voice and encryption remain unchanged. The user liked the v0.4 interface; this release has compile/protocol checks but requires handset visual and connection testing.
 
 ## Changes in v0.4
 - Direct Android Wi-Fi P2P peer scanning replaces DNS-SD service discovery. Both phones scan, accept OS invitations, poll real group formation, and establish local sockets regardless of which device becomes group owner. Group socket setup waits for the local IPv4 address and binds to the P2P interface when available; connection failures show the stage.

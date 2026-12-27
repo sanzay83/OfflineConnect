@@ -13,7 +13,7 @@ mkdir -p out/classes out/gen out/dex out/test
 python3 - <<'PY'
 from pathlib import Path
 p=Path('app/src/main/AndroidManifest.xml').read_text()
-p=p.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">','<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.offlineconnect" android:versionCode="4" android:versionName="0.4.0">\n <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>',1)
+p=p.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">','<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.offlineconnect" android:versionCode="5" android:versionName="0.5.0">\n <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>',1)
 Path('out/AndroidManifest.xml').write_text(p)
 PY
 "$BUILD_TOOLS/aapt2" compile --dir app/src/main/res -o out/resources.zip
@@ -43,8 +43,8 @@ if [[ ! -f "$SIGN_KEY" ]]; then
   chmod 600 "$SIGN_KEY"
 fi
 if [[ -z "${OFFLINE_SIGN_PASSWORD:-}" ]]; then read -r -s -p "Signing password: " OFFLINE_SIGN_PASSWORD; echo; export OFFLINE_SIGN_PASSWORD; fi
-"$BUILD_TOOLS/apksigner" sign --ks "$SIGN_KEY" --ks-key-alias "$SIGN_ALIAS" --ks-pass env:OFFLINE_SIGN_PASSWORD --out release/Offline-Connect-0.4.0.apk out/aligned.apk
-"$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/Offline-Connect-0.4.0.apk | tee out/apk-verification.txt
-"$BUILD_TOOLS/zipalign" -c -p 4 release/Offline-Connect-0.4.0.apk
-"$BUILD_TOOLS/aapt" dump badging release/Offline-Connect-0.4.0.apk >out/apk-badging.txt
-unzip -t release/Offline-Connect-0.4.0.apk | tail -1
+"$BUILD_TOOLS/apksigner" sign --ks "$SIGN_KEY" --ks-key-alias "$SIGN_ALIAS" --ks-pass env:OFFLINE_SIGN_PASSWORD --out release/Offline-Connect-0.5.0.apk out/aligned.apk
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/Offline-Connect-0.5.0.apk | tee out/apk-verification.txt
+"$BUILD_TOOLS/zipalign" -c -p 4 release/Offline-Connect-0.5.0.apk
+"$BUILD_TOOLS/aapt" dump badging release/Offline-Connect-0.5.0.apk >out/apk-badging.txt
+unzip -t release/Offline-Connect-0.5.0.apk | tail -1
