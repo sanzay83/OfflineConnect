@@ -16,9 +16,9 @@ import javax.crypto.spec.*;
  * No unauthenticated chat is delivered. Not an audited secure messenger.
  */
 public final class SecureChannel implements Closeable {
-    public static final int READY=1, TEXT=2;
+    public static final int READY=1, TEXT=2, CALL_OFFER=3, CALL_ACCEPT=4, CALL_END=5, CALL_AUDIO=6;
     public static final int MAX_TEXT=8192, MAX_FRAME=MAX_TEXT+32;
-    private static final byte[] MAGIC="OFFLINE-CONNECT/1".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MAGIC="OFFLINE-CONNECT/2".getBytes(StandardCharsets.US_ASCII);
     private final DataInputStream in;
     private final DataOutputStream out;
     private final Closeable transport;
@@ -118,18 +118,29 @@ public final class SecureChannel implements Closeable {
         if(b.length==0||b.length>MAX_TEXT)throw new IOException("Message is empty or too long");
         writeFrame(TEXT,b);
     }
+    public void sendCall(int kind,long id,byte[] audio)throws IOException,GeneralSecurityException{
+        if(!verified()||id==0||kind<CALL_OFFER||kind>CALL_AUDIO||
+           (kind==CALL_AUDIO?(audio==null||audio.length!=VoiceCodec.SAMPLES):audio!=null))
+            throw new IOException("Invalid call frame");
+        ByteBuffer data=ByteBuffer.allocate(8+(audio==null?0:audio.length)).putLong(id);
+        if(audio!=null)data.put(audio);
+        writeFrame(kind,data.array());
+    }
     public Event read()throws IOException,GeneralSecurityException{
         if(closed||rx==Long.MAX_VALUE)throw new EOFException("Channel closed");
         byte[] encrypted=readBytes(in,MAX_FRAME);
         byte[] plain=crypt(Cipher.DECRYPT_MODE,receiveKey,rx,encrypted);rx++;
         if(plain.length==0)throw new IOException("Empty frame");
         if(plain[0]==READY&&plain.length==1&&!remoteReady){remoteReady=true;return new Event(READY,"");}
-        synchronized(sendLock){
-            if(plain[0]==TEXT&&verified()&&plain.length>1&&plain.length<=MAX_TEXT+1)
-                return new Event(TEXT,new String(plain,1,plain.length-1,StandardCharsets.UTF_8));
+        if(plain[0]==TEXT&&verified()&&plain.length>1&&plain.length<=MAX_TEXT+1)
+            return new Event(TEXT,new String(plain,1,plain.length-1,StandardCharsets.UTF_8));
+        int kind=plain[0];
+        if(verified()&&kind>=CALL_OFFER&&kind<=CALL_AUDIO&&plain.length==9+(kind==CALL_AUDIO?VoiceCodec.SAMPLES:0)){
+            long id=ByteBuffer.wrap(plain,1,8).getLong();
+            if(id!=0)return new Event(kind,"",id,kind==CALL_AUDIO?Arrays.copyOfRange(plain,9,plain.length):null);
         }
         throw new IOException("Unverified, invalid or replayed message");
     }
     @Override public void close(){closed=true;try{transport.close();}catch(IOException ignored){}}
-    public static final class Event{public final int type;public final String text;Event(int type,String text){this.type=type;this.text=text;}}
+    public static final class Event{public final int type;public final String text;public final long callId;public final byte[] audio;Event(int type,String text){this(type,text,0,null);}Event(int type,String text,long id,byte[] audio){this.type=type;this.text=text;this.callId=id;this.audio=audio;}}
 }

@@ -1,13 +1,13 @@
-# Offline Connect — v0.2 browser / v0.2 Android
+# Offline Connect — v0.2 browser / v0.3 Android
 
-[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.2.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.2.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
+[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.3.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.3.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
 
-Free and open-source, Apache-2.0. Both versions are early development prototypes, not independently audited or field tested.
+Free and open-source, Apache-2.0. Both versions are early development prototypes, not independently audited; native v0.2 Bluetooth messaging was confirmed by the owner.
 
 ## Native Android: eight-digit join code
-SHA-256 (APK): `2d20e3df87fe3c35b163be1b228b47adff562ab992acfe806a0534d856d29ef6`.
+SHA-256 (APK): `e99480e8668fac16ab8956b8f4e910033bf8c9f2f1acb3f15ccd0bd6f29e318e`.
 
-Android v0.2 changes native pairing to **Create 8-digit code / Enter 8-digit code**. Select the same transport on both phones (Wi-Fi Direct or Bluetooth); no QR is used in the native flow. Codes expire after three minutes and are authenticated with J-PAKE before encrypted messaging. See the Android field-test guide. The previous Android version cannot pair with v0.2. Physical radio pairing has not yet been tested.
+Android v0.3 retains native pairing to **Create 8-digit code / Enter 8-digit code**. Select the same transport on both phones (Wi-Fi Direct or Bluetooth); no QR is used in the native flow. Codes expire after three minutes and are authenticated with J-PAKE before encrypted messaging. See the Android field-test guide. Install v0.3 on both devices; it adds encrypted foreground two-way voice calls, faster repeat Bluetooth connection, improved Wi-Fi Direct discovery and troubleshooting. The v0.2 Bluetooth messaging path worked on the owner's phones; the new Wi-Fi Direct and voice paths require physical handset testing.
 
 ## Browser companion
 A static local-network messenger, no account required in the app itself. Open the same app on both phones or laptops before going offline. No separate router is required: one Android phone can create a hotspot with mobile data off, if supported by the device, and the other phone or laptop can join it. This depends on the operating system, hotspot and browser permitting peer communication. Native Android is still needed for true Wi-Fi Direct or Bluetooth without hotspot setup.
