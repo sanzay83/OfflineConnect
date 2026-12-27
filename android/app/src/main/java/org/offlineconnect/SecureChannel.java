@@ -16,9 +16,9 @@ import javax.crypto.spec.*;
  * No unauthenticated chat is delivered. Not an audited secure messenger.
  */
 public final class SecureChannel implements Closeable {
-    public static final int READY=1, TEXT=2, CALL_OFFER=3, CALL_ACCEPT=4, CALL_END=5, CALL_AUDIO=6;
+    public static final int READY=1, TEXT=2, CALL_OFFER=3, CALL_ACCEPT=4, CALL_END=5, CALL_AUDIO=6, CALL_HOLD=7, CALL_RESUME=8;
     public static final int MAX_TEXT=8192, MAX_FRAME=MAX_TEXT+32;
-    private static final byte[] MAGIC="OFFLINE-CONNECT/2".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MAGIC="OFFLINE-CONNECT/3".getBytes(StandardCharsets.US_ASCII);
     private final DataInputStream in;
     private final DataOutputStream out;
     private final Closeable transport;
@@ -119,7 +119,7 @@ public final class SecureChannel implements Closeable {
         writeFrame(TEXT,b);
     }
     public void sendCall(int kind,long id,byte[] audio)throws IOException,GeneralSecurityException{
-        if(!verified()||id==0||kind<CALL_OFFER||kind>CALL_AUDIO||
+        if(!verified()||id==0||kind<CALL_OFFER||kind>CALL_RESUME||
            (kind==CALL_AUDIO?(audio==null||audio.length!=VoiceCodec.SAMPLES):audio!=null))
             throw new IOException("Invalid call frame");
         ByteBuffer data=ByteBuffer.allocate(8+(audio==null?0:audio.length)).putLong(id);
@@ -135,7 +135,7 @@ public final class SecureChannel implements Closeable {
         if(plain[0]==TEXT&&verified()&&plain.length>1&&plain.length<=MAX_TEXT+1)
             return new Event(TEXT,new String(plain,1,plain.length-1,StandardCharsets.UTF_8));
         int kind=plain[0];
-        if(verified()&&kind>=CALL_OFFER&&kind<=CALL_AUDIO&&plain.length==9+(kind==CALL_AUDIO?VoiceCodec.SAMPLES:0)){
+        if(verified()&&kind>=CALL_OFFER&&kind<=CALL_RESUME&&plain.length==9+(kind==CALL_AUDIO?VoiceCodec.SAMPLES:0)){
             long id=ByteBuffer.wrap(plain,1,8).getLong();
             if(id!=0)return new Event(kind,"",id,kind==CALL_AUDIO?Arrays.copyOfRange(plain,9,plain.length):null);
         }

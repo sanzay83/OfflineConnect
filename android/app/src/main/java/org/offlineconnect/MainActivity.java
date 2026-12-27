@@ -59,7 +59,10 @@ public final class MainActivity extends Activity {
     private int callState; // 0 idle, 1 outgoing, 2 incoming, 3 active
     private volatile VoiceAudio voice;
     private volatile long activeVoiceId;
-    private Button callButton;
+    private ImageButton callButton, muteButton, holdButton, exitButton;
+    private LinearLayout discoveryHeader, chatHeader, callControls, discoveryContent;
+    private TextView callStatus, peerSubheading;
+    private boolean localMuted, localHeld, remoteHeld;
     private AlertDialog incomingCall;
     private Runnable microphoneAction;
     private boolean dark, registered, wifiStarting;
@@ -112,6 +115,19 @@ public final class MainActivity extends Activity {
         b.setTextColor(color);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337E9BC0),round(fill,16,border),null));padding(b,12,10);
         b.setStateListAnimator(null);
     }
+    private ImageButton iconButton(int icon,String label,Runnable action){
+        ImageButton b=new ImageButton(this);b.setImageResource(icon);b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        b.setContentDescription(label);b.setTooltipText(label);b.setPadding(dp(14),dp(14),dp(14),dp(14));
+        b.setOnClickListener(v->action.run());paintIcon(b,icon,label,false,false);
+        return b;
+    }
+    private void paintIcon(ImageButton b,int icon,String label,boolean selected,boolean danger){
+        b.setImageResource(icon);b.setContentDescription(label);b.setTooltipText(label);
+        b.setImageTintList(ColorStateList.valueOf(danger||selected?Color.WHITE:fg));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337E9BC0),round(danger?0xFFB4233C:selected?accent:panel,24,danger||selected?0:outline),null));
+        b.setSelected(selected);
+    }
+    private void addIcon(LinearLayout l,ImageButton b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(48));p.leftMargin=dp(5);l.addView(b,p);}
     private void gap(LinearLayout l,int d){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(d)));}
     private void rowButton(LinearLayout l,Button b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);l.addView(b,p);}
     private void card(LinearLayout l,int radius){l.setBackground(round(panel,radius,outline));padding(l,16,14);}
@@ -139,12 +155,24 @@ public final class MainActivity extends Activity {
         headerSubtitle=text("PRIVATE • NO INTERNET REQUIRED",10,muted,true);headerSubtitle.setLetterSpacing(.06f);labels.addView(headerSubtitle);
         head.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         Button theme=button(dark?"Light":"Dark",false,()->{dark=!dark;getPreferences(MODE_PRIVATE).edit().putBoolean("dark",dark).apply();buildUi();});theme.setContentDescription("Switch to "+(dark?"light":"dark")+" theme");head.addView(theme);
-        root.addView(head);gap(root,12);
-        status=text(previous,13,fg,true);status.setBackground(round(accentLight,14,0));padding(status,13,10);root.addView(status);gap(root,10);
-        body=vertical();root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        discoveryHeader=vertical();discoveryHeader.addView(head);gap(discoveryHeader,12);root.addView(discoveryHeader);
+        status=text(previous,13,fg,true);status.setBackground(round(accentLight,14,0));padding(status,13,10);root.addView(status);
+        chatHeader=horizontal();chatHeader.setGravity(Gravity.CENTER_VERTICAL);chatHeader.setBackground(round(panel,18,outline));padding(chatHeader,9,7);
+        LinearLayout peerLabels=vertical();peerLabels.setPadding(dp(4),0,dp(3),0);
+        peerHeading=text("Conversation",18,fg,true);peerHeading.setMaxLines(1);peerHeading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        peerLabels.addView(peerHeading);gap(peerLabels,4);peerSubheading=text("Connected",11,muted,false);peerLabels.addView(peerSubheading);
+        chatHeader.addView(peerLabels,new LinearLayout.LayoutParams(0,-2,1));
+        callButton=iconButton(R.drawable.ic_call,"Voice call",this::callClicked);addIcon(chatHeader,callButton);
+        exitButton=iconButton(R.drawable.ic_disconnect,"Disconnect device",()->{reset(true);setStatus("Disconnected • choose a connection");});addIcon(chatHeader,exitButton);root.addView(chatHeader);
+        callControls=horizontal();callControls.setBackground(round(accentLight,16,0));padding(callControls,12,6);
+        callStatus=text("Voice call",13,fg,true);callStatus.setMaxLines(2);callControls.addView(callStatus,new LinearLayout.LayoutParams(0,-2,1));
+        muteButton=iconButton(R.drawable.ic_mic,"Mute microphone",this::toggleMute);addIcon(callControls,muteButton);
+        holdButton=iconButton(R.drawable.ic_hold,"Hold call",this::toggleHold);addIcon(callControls,holdButton);
+        LinearLayout.LayoutParams controlsParams=new LinearLayout.LayoutParams(-1,-2);controlsParams.topMargin=dp(6);root.addView(callControls,controlsParams);
+        body=vertical();LinearLayout.LayoutParams bodyParams=new LinearLayout.LayoutParams(-1,0,1);bodyParams.topMargin=dp(10);root.addView(body,bodyParams);
         ScrollView details=new ScrollView(this);details.setFillViewport(true);details.setClipToPadding(false);
         LinearLayout content=vertical();details.addView(content);
-        discoveryTools=vertical();content.addView(discoveryTools);
+        discoveryContent=vertical();content.addView(discoveryContent);discoveryTools=vertical();discoveryContent.addView(discoveryTools);
         profile=horizontal();card(profile,18);profile.addView(avatar(nickname,44));
         LinearLayout profileLabel=vertical();profileLabel.setPadding(dp(12),0,dp(8),0);
         profileLabel.addView(text("YOUR DEVICE",10,muted,true));gap(profileLabel,4);
@@ -160,19 +188,16 @@ public final class MainActivity extends Activity {
         refreshButton=button("Refresh nearby",false,()->{if(channel!=null||connecting||wifiInvitePending){toast("Disconnect before refreshing.");return;}if(mode.isEmpty())toast("Choose Wi-Fi Direct or Bluetooth.");else if(mode.equals("wifi"))refreshWifi(generation);else scanBluetooth(generation);});
         disconnectButton=button("Disconnect",false,()->{reset(true);setStatus("Disconnected • choose a connection");});
         rowButton(sub,refreshButton);rowButton(sub,disconnectButton);discoveryTools.addView(sub);gap(discoveryTools,14);
-        peerPanel=vertical();card(peerPanel,22);content.addView(peerPanel);
+        peerPanel=vertical();card(peerPanel,22);discoveryContent.addView(peerPanel);
         modeText=text("Nearby devices",18,fg,true);peerPanel.addView(modeText);gap(peerPanel,6);
         info=text("",13,muted,false);info.setLineSpacing(dp(2),1);peerPanel.addView(info);
-        deviceList=vertical();peerPanel.addView(deviceList);gap(content,12);
+        deviceList=vertical();peerPanel.addView(deviceList);gap(discoveryContent,12);
         verifyPanel=vertical();card(verifyPanel,18);
         verifyPanel.addView(text("Verify your connection",17,fg,true));
         verifyPanel.addView(text("Compare every character of this code in person on both phones. If they differ, disconnect.",13,muted,false));
         verifyCode=text("",23,fg,true);verifyCode.setGravity(Gravity.CENTER);padding(verifyCode,2,12);verifyPanel.addView(verifyCode);
-        confirm=button("Codes match — verify",true,this::confirmPeer);verifyPanel.addView(confirm);verifyPanel.addView(button("Reject connection",false,()->{reset(true);setStatus("Connection rejected");}));content.addView(verifyPanel);
+        confirm=button("Codes match — verify",true,this::confirmPeer);verifyPanel.addView(confirm);verifyPanel.addView(button("Reject connection",false,()->{reset(true);setStatus("Connection rejected");}));discoveryContent.addView(verifyPanel);
         conversationPanel=vertical();content.addView(conversationPanel);
-        LinearLayout chatHead=horizontal();chatHead.setGravity(Gravity.CENTER_VERTICAL);card(chatHead,18);
-        peerHeading=text("Conversation",20,fg,true);peerHeading.setMaxLines(2);peerHeading.setEllipsize(android.text.TextUtils.TruncateAt.END);chatHead.addView(peerHeading,new LinearLayout.LayoutParams(0,-2,1));
-        chatHead.addView(button("Disconnect",false,()->{reset(true);setStatus("Disconnected • choose a connection");}));conversationPanel.addView(chatHead);gap(conversationPanel,10);
         TextView privateNote=text("End-to-end encrypted • messages stay in this session",12,muted,false);privateNote.setGravity(Gravity.CENTER);conversationPanel.addView(privateNote);gap(conversationPanel,10);
         chatList=vertical();conversationPanel.addView(chatList);
         if(chat.isEmpty())chatList.addView(text("Start your private conversation with a message.",14,muted,false));
@@ -182,7 +207,6 @@ public final class MainActivity extends Activity {
         composerBar.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
         send=button("Send",true,this::sendText);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(76),dp(50));sp.setMargins(dp(8),0,0,0);composerBar.addView(send,sp);
         root.addView(composerBar);
-        callButton=button("Voice call",true,this::callClicked);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(7);root.addView(callButton,cp);
         setContentView(root);radarKey="";renderPeers();refreshConnection();
     }
     private void editProfile(){
@@ -200,19 +224,26 @@ public final class MainActivity extends Activity {
         SecureChannel c=channel;boolean ready=c!=null&&c.verified();
         verifyPanel.setVisibility(View.GONE);
         if(c!=null){verifyCode.setText(c.verificationCode);confirm.setEnabled(!ready&&!confirmationSent);}
-        discoveryTools.setVisibility(ready?View.GONE:View.VISIBLE);
-        peerPanel.setVisibility(ready?View.GONE:View.VISIBLE);
+        boolean newlyReady=ready&&chatHeader.getVisibility()!=View.VISIBLE;
+        discoveryHeader.setVisibility(ready?View.GONE:View.VISIBLE);
+        status.setVisibility(ready?View.GONE:View.VISIBLE);
+        discoveryContent.setVisibility(ready?View.GONE:View.VISIBLE);
+        chatHeader.setVisibility(ready?View.VISIBLE:View.GONE);
         conversationPanel.setVisibility(ready?View.VISIBLE:View.GONE);
         composerBar.setVisibility(ready?View.VISIBLE:View.GONE);
         peerHeading.setText(ready?safeName(c.peerName):"Conversation");
-        headerSubtitle.setText(ready?"DIRECT • PRIVATE SESSION":"PRIVATE • NO INTERNET REQUIRED");
+        peerSubheading.setText("Connected • "+(mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth"));
         composer.setEnabled(ready);send.setEnabled(ready);
-        if(callButton!=null){
-            callButton.setVisibility(ready?View.VISIBLE:View.GONE);callButton.setEnabled(ready);
-            callButton.setText(callState==1?"Cancel outgoing call":callState==2?"Decline incoming call":callState==3?"End voice call":"Voice call");
-            styleButton(callButton,callState!=0?0xFFB4233C:accent,Color.WHITE,0);
-        }
-        if(ready)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
+        boolean active=ready&&callState==3;
+        callControls.setVisibility(ready&&callState!=0?View.VISIBLE:View.GONE);
+        muteButton.setVisibility(active?View.VISIBLE:View.GONE);holdButton.setVisibility(active?View.VISIBLE:View.GONE);
+        callButton.setEnabled(ready);
+        paintIcon(callButton,callState==0?R.drawable.ic_call:R.drawable.ic_hangup,
+            callState==0?"Voice call":callState==1?"Cancel call":callState==2?"Decline call":"End call",false,callState!=0);
+        paintIcon(muteButton,localMuted?R.drawable.ic_mic_off:R.drawable.ic_mic,localMuted?"Unmute microphone":"Mute microphone",localMuted,false);
+        paintIcon(holdButton,localHeld?R.drawable.ic_resume:R.drawable.ic_hold,localHeld?"Resume call":"Hold call",localHeld,false);
+        callStatus.setText(callState==1?"Calling…":callState==2?"Incoming call":localHeld&&remoteHeld?"Both on hold":localHeld?"On hold":remoteHeld?"Peer put call on hold":localMuted?"Microphone muted":"Voice call active");
+        if(newlyReady)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
     }
     private boolean confirmationSent;
     private String safeName(String value){
@@ -585,7 +616,7 @@ public final class MainActivity extends Activity {
             session.confirm();
             synchronized(lock){if(g!=generation){session.close();return;}channel=session;pending=null;connecting=false;}
             SecureChannel current=session;
-            ui.post(()->{if(g!=generation)return;confirmationSent=false;chat.clear();chatList.removeAllViews();
+            ui.post(()->{if(g!=generation)return;confirmationSent=false;chat.clear();chatList.removeAllViews();chatList.addView(text("Start your private conversation with a message.",14,muted,false));
                 status.setText(label+" connected • authenticating");renderPeers();refreshConnection();});
             while(g==generation){
                 SecureChannel.Event e=session.read();
@@ -632,6 +663,19 @@ public final class MainActivity extends Activity {
             long expected=id;ui.postDelayed(()->{if(callId==expected&&callState==1)endCall(true,"No answer");},30000);
         });
     }
+    private void toggleMute(){
+        if(callState!=3||voice==null)return;
+        localMuted=!localMuted;applyMediaControls();
+    }
+    private void toggleHold(){
+        if(callState!=3||voice==null)return;
+        localHeld=!localHeld;applyMediaControls();
+        signalCall(localHeld?SecureChannel.CALL_HOLD:SecureChannel.CALL_RESUME,callId);
+    }
+    private void applyMediaControls(){
+        VoiceAudio audio=voice;if(audio!=null)audio.setControls(localMuted,localHeld,remoteHeld);
+        refreshConnection();
+    }
     private void signalCall(int type,long id){
         SecureChannel c=channel;long g=generation;if(c==null||id==0)return;
         control.execute(()->{try{if(g==generation&&channel==c)c.sendCall(type,id,null);}catch(Exception e){onFailure(g,"Voice call",e);}});
@@ -649,6 +693,9 @@ public final class MainActivity extends Activity {
         }else if(e.callId==callId&&callId!=0){
             if(e.type==SecureChannel.CALL_ACCEPT&&callState==1)startVoice();
             else if(e.type==SecureChannel.CALL_END)endCall(false,"Remote call ended");
+            else if(callState==3&&(e.type==SecureChannel.CALL_HOLD||e.type==SecureChannel.CALL_RESUME)){
+                remoteHeld=e.type==SecureChannel.CALL_HOLD;applyMediaControls();
+            }
         }
     }
     private boolean startVoice(){
@@ -658,17 +705,17 @@ public final class MainActivity extends Activity {
             VoiceAudio audio=new VoiceAudio((AudioManager)getSystemService(AUDIO_SERVICE),data->{
                 if(g==generation&&activeVoiceId==id&&channel==c)c.sendCall(SecureChannel.CALL_AUDIO,id,data);
             },()->ui.post(()->{if(g==generation&&callId==id)endCall(true,"Audio unavailable");}));
-            voice=audio;activeVoiceId=id;audio.start();callState=3;
+            localMuted=false;localHeld=false;remoteHeld=false;voice=audio;activeVoiceId=id;audio.start();callState=3;
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);refreshConnection();setStatus("Voice call • "+c.peerName+" • "+(mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth"));return true;
         }catch(RuntimeException error){endCall(true,"Could not start microphone or speaker");return false;}
     }
     private void endCall(boolean notifyPeer,String reason){
-        long id=callId;callId=0;callState=0;microphoneAction=null;activeVoiceId=0;
+        long id=callId;callId=0;callState=0;localMuted=false;localHeld=false;remoteHeld=false;microphoneAction=null;activeVoiceId=0;
         if(incomingCall!=null){incomingCall.dismiss();incomingCall=null;}
         VoiceAudio audio=voice;voice=null;if(audio!=null)audio.close();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(notifyPeer&&id!=0)signalCall(SecureChannel.CALL_END,id);
-        if(id!=0&&reason!=null){if(channel!=null&&channel.verified())setStatus(reason+" • connected to "+channel.peerName);else setStatus(reason);}
+        if(id!=0&&reason!=null){if(channel!=null&&channel.verified()){setStatus(reason+" • connected to "+channel.peerName);toast(reason);}else setStatus(reason);}
         if(callButton!=null)refreshConnection();
     }
     @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);buildUi();}

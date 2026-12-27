@@ -1,7 +1,7 @@
-# Offline Connect — Android v0.5.0
+# Offline Connect — Android v0.6.0
 A free, open-source offline communicator. Android first (Android 8.0 / API 26 and newer), iPhone later.
 
-**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.5 on both phones for the latest interface; v0.5 retains the v0.4 transport and pairing protocol. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
+**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.6 on both phones; the authenticated call-control protocol is not compatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
 
 ## Nearby radar and request-first pairing
 1. Open the app on both phones; choose the same radio. For Bluetooth approve visibility and any system pairing prompt. For Wi-Fi Direct turn on Wi-Fi and Location, and grant Nearby Devices permission. Mobile data can be off.
@@ -9,6 +9,11 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 3. Accept Android's connection invitation if prompted. The receiving app then displays a connection request. Accept only the person you expect.
 4. Only after acceptance, the receiver sees an eight-digit code (including leading zeros). Share it in person. The sender's input prompt appears after acceptance. Enter the code on the requesting phone.
 5. Once the code is authenticated and both peers are ready, send messages or tap Voice call. If a request fails, choose the radio again; codes are fresh per request. If both phones tap each other simultaneously, retry with only one sender.
+
+## Changes in v0.6
+- Connected screen shows only chat, peer name, connection indicator and fixed icon-only call/disconnect toolbar. The discovery screen, app header and large action buttons are hidden during verified chat.
+- During calls, the toolbar phone icon becomes a red hang-up icon; microphone mute and hold/resume icons appear with accessible labels. Mute blocks outgoing microphone frames only. Hold suspends both audio directions and communicates encrypted hold/resume events to the peer. Each side must release its own hold before audio resumes; text chat remains available.
+- Wi-Fi Direct and Bluetooth radio paths and request-first eight-digit pairing remain unchanged. Both peers must update to v0.6 for the extended authenticated control frames (protocol 3). No phone/emulator UI or audio measurements were available; field testing is required.
 
 ## Changes in v0.5
 - Redesigned native interface with an indigo palette, improved light/dark themes, local profile card, selected connection type, peer radar, and device count.
@@ -35,7 +40,7 @@ Next: verify voice and Wi-Fi Direct on real phones, reliable reconnection and pr
 Open the project in Android Studio with JDK 17+, Android SDK 35, AGP 8.7.3 and Gradle 8.9. Run the app configuration or `gradle assembleDebug`.
 The provided `build-cli.sh` is the reproducible standalone path using SDK Platform 35 r02, Build Tools 35.0.1, ECJ 3.38.0 and Java 21. For the CLI build, download Bouncy Castle bcprov-jdk18on 1.83 from Maven Central to tools/bcprov.jar (SHA-256: 82cf3a2af766c3bc874f6d36b9f20a8b99a8f09762dc776e8a227a45d8daaafb), or set BC_JAR. Set ANDROID_JAR, BUILD_TOOLS, ECJ_JAR and SIGN_KEY as appropriate. Set OFFLINE_SIGN_PASSWORD in the environment or enter it interactively. Keep private signing keys/passwords outside source and distribution.
 
-Protocol-only testing: compile SecureChannel.java, JoinCode.java, PairRequest.java, VoiceCodec.java and all four tests with Bouncy Castle on the classpath, then run each test class. The CLI script performs this before creating a signed APK.
+Protocol-only testing: compile SecureChannel.java, JoinCode.java, PairRequest.java, CallMediaState.java, VoiceCodec.java and all four tests with Bouncy Castle on the classpath, then run each test class. The CLI script performs this before creating a signed APK.
 
 Android transport references:
 - https://developer.android.com/develop/connectivity/wifi/wifi-direct

@@ -13,6 +13,7 @@ final class VoiceAudio implements AutoCloseable {
     private final Runnable failure;
     private final ArrayBlockingQueue<byte[]> queue=new ArrayBlockingQueue<>(5);
     private final AtomicBoolean running=new AtomicBoolean();
+    private volatile CallMediaState media=new CallMediaState(false,false,false);
     private AudioRecord record;
     private AudioTrack track;
     private AcousticEchoCanceler echo;
@@ -40,17 +41,26 @@ final class VoiceAudio implements AutoCloseable {
     }
     private void captureLoop(){
         try{Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);short[] pcm=new short[VoiceCodec.SAMPLES];while(running.get()){
-            int pos=0;while(pos<pcm.length&&running.get()){int n=record.read(pcm,pos,pcm.length-pos,AudioRecord.READ_BLOCKING);if(n<=0)throw new IllegalStateException("Microphone read failed");pos+=n;}
-            if(running.get()&&pos==pcm.length)sender.send(VoiceCodec.encode(pcm));
+            CallMediaState snapshot=media;int pos=0;while(pos<pcm.length&&running.get()){int n=record.read(pcm,pos,pcm.length-pos,AudioRecord.READ_BLOCKING);if(n<=0)throw new IllegalStateException("Microphone read failed");pos+=n;}
+            if(running.get()&&pos==pcm.length&&snapshot==media&&snapshot.canSend())sender.send(VoiceCodec.encode(pcm));
         }}catch(Exception e){if(running.get())failure.run();}
     }
     private void playLoop(){
         try{Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);while(running.get()){
-            byte[] frame=queue.poll(100,TimeUnit.MILLISECONDS);if(frame==null)continue;
-            short[] pcm=VoiceCodec.decode(frame);int pos=0;while(pos<pcm.length&&running.get()){int n=track.write(pcm,pos,pcm.length-pos,AudioTrack.WRITE_BLOCKING);if(n<=0)throw new IllegalStateException("Playback failed");pos+=n;}
+            CallMediaState snapshot=media;byte[] frame=queue.poll(100,TimeUnit.MILLISECONDS);if(frame==null||snapshot!=media||!snapshot.canPlay())continue;
+            short[] pcm=VoiceCodec.decode(frame);int pos=0;while(pos<pcm.length&&running.get()&&snapshot==media&&snapshot.canPlay()){int n=track.write(pcm,pos,pcm.length-pos,AudioTrack.WRITE_BLOCKING);if(n<=0)throw new IllegalStateException("Playback failed");pos+=n;}
         }}catch(Exception e){if(running.get())failure.run();}
     }
-    void receive(byte[] data){if(running.get()&&!queue.offer(data)){queue.poll();queue.offer(data);}}
+    void receive(byte[] data){if(running.get()&&media.canPlay()&&!queue.offer(data)){queue.poll();if(media.canPlay())queue.offer(data);}}
+    void setControls(boolean muted,boolean localHold,boolean remoteHold){
+        CallMediaState old=media,next=new CallMediaState(muted,localHold,remoteHold);
+        media=next;
+        if(old.canPlay()!=next.canPlay()){
+            queue.clear();
+            // Silence any samples already accepted by the device playback buffer.
+            AudioTrack output=track;if(output!=null)try{output.setVolume(next.canPlay()?1f:0f);}catch(RuntimeException e){if(running.get())failure.run();}
+        }
+    }
     public void close(){
         running.set(false);queue.clear();
         if(record!=null){try{record.stop();}catch(Exception ignored){}}
