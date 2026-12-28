@@ -73,7 +73,10 @@ public final class MainActivity extends Activity {
     private volatile long activeVoiceId;
     private ImageButton callButton, muteButton, holdButton, exitButton, speakerButton, volumeButton, walkieButton, talkButton;
     private LinearLayout callIcons, callPage;
-    private ImageButton hangUpButton, pendingHangup, callChatButton;
+    private ImageButton hangUpButton, pendingHangup, answerButton, callChatButton;
+    private LinearLayout pendingActions;
+    private android.media.Ringtone ring;
+    private boolean answering;
     private TextView chatAvatar, callAvatar, callName, callTimer;
     private View callWave;
     private boolean chatDuringCall;
@@ -91,7 +94,6 @@ public final class MainActivity extends Activity {
     private LinearLayout discoveryHeader, chatHeader, callControls, discoveryContent;
     private TextView callStatus, peerSubheading;
     private boolean localMuted, localHeld, remoteHeld;
-    private AlertDialog incomingCall;
     private Runnable microphoneAction;
     private boolean dark, registered, wifiStarting;
     private int themeId;
@@ -279,7 +281,10 @@ public final class MainActivity extends Activity {
         hangUpButton=iconButton(R.drawable.ic_hangup,"End call",()->endCall(true,"Call ended"));addCallIcon(rowTwo,hangUpButton);
         callIcons.addView(rowTwo,new LinearLayout.LayoutParams(-1,-2));callControls.addView(callIcons,new LinearLayout.LayoutParams(-1,-2));
         pendingHangup=iconButton(R.drawable.ic_hangup,"Cancel call",()->endCall(true,"Call ended"));pendingHangup.setTag(Boolean.TRUE);pendingHangup.setPadding(dp(18),dp(18),dp(18),dp(18));
-        callControls.addView(pendingHangup,new LinearLayout.LayoutParams(dp(72),dp(72)));
+        pendingActions=horizontal();pendingActions.setGravity(Gravity.CENTER);
+        addCallIcon(pendingActions,pendingHangup);
+        answerButton=iconButton(R.drawable.ic_call,"Answer call",this::answerCall);addCallIcon(pendingActions,answerButton);
+        callControls.addView(pendingActions,new LinearLayout.LayoutParams(-1,-2));
         talkButton=iconButton(R.drawable.ic_mic,"Hold to talk",()->{});talkButton.setTag(Boolean.TRUE);
         talkButton.setOnTouchListener((v,event)->{
             VoiceAudio audio=voice;if(audio==null||!audio.isPushToTalk())return false;
@@ -388,6 +393,13 @@ public final class MainActivity extends Activity {
         }
         Preview preview=new Preview();
         light.setOnClickListener(v->{night[0]=false;preview.draw();});darkMode.setOnClickListener(v->{night[0]=true;preview.draw();});preview.draw();
+        gap(box,8);
+        box.addView(button("Notification settings",false,()->{
+            try{startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(RuntimeException ignored){}
+        }));
+        if(Build.VERSION.SDK_INT>=34)box.addView(button("Incoming call full-screen permission",false,()->{
+            try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,android.net.Uri.parse("package:"+getPackageName())));}catch(RuntimeException ignored){}
+        }));
         ScrollView scroll=new ScrollView(this);scroll.addView(box);scroll.setFillViewport(false);
         dialog().setTitle("Appearance").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Apply",(d,w)->{
             themeId=choice[0];dark=night[0];
@@ -423,7 +435,7 @@ public final class MainActivity extends Activity {
             ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Offline Connect diagnostics",report));toast("Diagnostics copied");
         }).show();
     }
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void toast(String s){if(foreground)Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private void refreshConnection(){
         SecureChannel c=channel;boolean ready=c!=null&&c.verified();
         verifyPanel.setVisibility(View.GONE);
@@ -446,12 +458,19 @@ public final class MainActivity extends Activity {
         composer.setEnabled(ready);send.setEnabled(ready);
         boolean active=ready&&callState==3;
         callIcons.setVisibility(active?View.VISIBLE:View.GONE);
+        pendingActions.setVisibility(inCall&&!active?View.VISIBLE:View.GONE);
         pendingHangup.setVisibility(inCall&&!active?View.VISIBLE:View.GONE);
+        answerButton.setVisibility(CallLayoutState.showAnswer(ready,callState)?View.VISIBLE:View.GONE);
+        answerButton.setEnabled(!answering);
+        callChatButton.setVisibility(callState==2?View.INVISIBLE:View.VISIBLE);
         callWave.setVisibility(active?View.VISIBLE:View.INVISIBLE);
         callButton.setEnabled(ready);
         paintIcon(callButton,R.drawable.ic_call,inCall?"Return to call":"Voice call",inCall,false);
         paintIcon(hangUpButton,R.drawable.ic_hangup,"End call",false,true);
         paintIcon(pendingHangup,R.drawable.ic_hangup,callState==2?"Decline call":"Cancel call",false,true);
+        answerButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000),round(0xFF169B56,100,0),null));
+        answerButton.setImageTintList(ColorStateList.valueOf(Color.WHITE));
+        syncForegroundSession();
         paintIcon(muteButton,localMuted?R.drawable.ic_mic_off:R.drawable.ic_mic,localMuted?"Unmute microphone":"Mute microphone",localMuted,false);
         paintIcon(holdButton,localHeld?R.drawable.ic_resume:R.drawable.ic_hold,localHeld?"Resume call":"Hold call",localHeld,false);
         updateMediaIcons();updateCallClock();
@@ -569,6 +588,51 @@ public final class MainActivity extends Activity {
         }
         return false;
     }
+    private String transportLabel(){return mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth";}
+    private boolean ensureForegroundSession(){
+        SecureChannel c=channel;
+        if(c==null||!c.verified())return false;
+        if(SessionService.owns(this))return true;
+        if(!foreground)return false;
+        return SessionService.begin(this,"Connected to "+safeName(c.peerName),transportLabel()+" • Offline Connect",
+            ()->{reset(true);setStatus("Disconnected");},
+            ()->endCall(true,"Call ended"),()->{if(callState==2)endCall(true,"Call declined");});
+    }
+    private void syncForegroundSession(){
+        SecureChannel c=channel;
+        if(c!=null&&c.verified()){
+            if(!ensureForegroundSession())return;
+            String peer=safeName(c.peerName),transport=transportLabel();
+            String title=callState==2?"Incoming call from "+peer:callState==3?"Voice call with "+peer:callState==1?"Calling "+peer:"Connected to "+peer;
+            SessionService.update(this,title,transport+" • "+(callState==0?"Connected":callState==2?"Incoming call":callState==1?"Calling":"Call in progress"),callState==2,!foreground,callId,callStartedAt);
+        }else if(recovering&&SessionService.owns(this)){
+            SessionService.update(this,"Offline Connect reconnecting",foreground?"Searching for verified peer":"Reopen app to reconnect",false,!foreground,0,0);
+        }
+    }
+    private void stopRing(){
+        if(ring!=null){try{ring.stop();}catch(RuntimeException ignored){}ring=null;}
+    }
+    private void ringIfVisible(){
+        if(!foreground||callState!=2||ring!=null)return;
+        try{ring=android.media.RingtoneManager.getRingtone(this,android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE));
+            if(ring!=null){if(Build.VERSION.SDK_INT>=28)ring.setLooping(true);ring.play();}
+        }catch(RuntimeException ignored){ring=null;}
+    }
+    private void answerCall(){
+        if(callState!=2||!foreground||answering)return;
+        final long expected=callId;answering=true;refreshConnection();
+        microphone(()->{
+            if(callState!=2||callId!=expected||!foreground){answering=false;refreshConnection();return;}
+            if(!ensureForegroundSession()){endCall(true,"Background call service unavailable");return;}
+            SessionService.enableMicrophone(this,()->foreground,ok->{
+                answering=false;
+                if(callState!=2||callId!=expected){if(callState==0)SessionService.disableMicrophone(this);return;}
+                if(!ok||!foreground){endCall(true,"Microphone service unavailable");return;}
+                stopRing();
+                if(startVoice())signalCall(SecureChannel.CALL_ACCEPT,expected);
+            });
+        });
+    }
     private void disconnectSession(){
         deliberateClosing=true;forgetRecovery();SecureChannel c=channel;long g=generation;
         if(c==null||!c.verified()){reset(true);setStatus("Disconnected • choose a connection");return;}
@@ -591,6 +655,7 @@ public final class MainActivity extends Activity {
     private void scheduleRecoveryRound(long token){
         ui.postDelayed(()->{
             if(!recovering||token!=recoveryToken)return;
+            if(!foreground&&mode.isEmpty()){scheduleRecoveryRound(token);return;}
             if(++recoveryRound>=RecoveryPlan.ROUNDS){reset(true);setStatus("Recovery timed out • connect manually");return;}
             stopTransport(true);setStatus("Switching transport • searching for the verified peer");
             scheduleRecoveryRound(token);ui.postDelayed(()->{if(token==recoveryToken&&recovering)startRecoveryRadio(token);},1500);
@@ -626,7 +691,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] results){
         super.onRequestPermissionsResult(req,p,results);
-        if(req==44){Runnable a=microphoneAction;microphoneAction=null;if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&a!=null&&foreground)a.run();else{toast("Microphone permission is required for voice calls.");if(callState==2)endCall(true,"Microphone permission denied");}return;}
+        if(req==44){Runnable a=microphoneAction;microphoneAction=null;if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&a!=null&&foreground)a.run();else{answering=false;toast("Microphone permission is required for voice calls.");if(callState==2)endCall(true,"Microphone permission denied");}return;}
         if(req!=REQ_PERMISSION)return;
         Runnable action=permissionAction;permissionAction=null;
         for(int r:results)if(r!=PackageManager.PERMISSION_GRANTED){setStatus("Nearby permission denied. Enable it in Android Settings to connect.");return;}
@@ -965,11 +1030,18 @@ public final class MainActivity extends Activity {
     private void callClicked(){
         if(callState!=0){endCall(true,"Call ended");return;}
         SecureChannel c=channel;if(c==null||!c.verified()||!foreground)return;
+        if(answering)return;
         microphone(()->{
-            if(channel!=c||!c.verified()||callState!=0)return;
-            long id;do{id=new java.security.SecureRandom().nextLong();}while(id==0);
-            callId=id;callState=1;chatDuringCall=false;refreshConnection();setStatus("Calling "+c.peerName+"…");signalCall(SecureChannel.CALL_OFFER,id);
-            long expected=id;ui.postDelayed(()->{if(callId==expected&&callState==1)endCall(true,"No answer");},30000);
+            if(channel!=c||!c.verified()||callState!=0||!foreground)return;
+            if(!ensureForegroundSession()){toast("Background call service unavailable");return;}
+            answering=true;
+            SessionService.enableMicrophone(this,()->foreground,ok->{
+                answering=false;
+                if(channel!=c||!c.verified()||callState!=0||!foreground||!ok){if(callState==0)SessionService.disableMicrophone(this);if(!ok)toast("Microphone service unavailable");return;}
+                long id;do{id=new java.security.SecureRandom().nextLong();}while(id==0);
+                callId=id;callState=1;chatDuringCall=false;refreshConnection();setStatus("Calling "+c.peerName+"…");signalCall(SecureChannel.CALL_OFFER,id);
+                long expected=id;ui.postDelayed(()->{if(callId==expected&&callState==1)endCall(true,"No answer");},30000);
+            });
         });
     }
     private void updateMediaIcons(){
@@ -1022,13 +1094,10 @@ public final class MainActivity extends Activity {
     }
     private void handleCallEvent(SecureChannel.Event e){
         if(e.type==SecureChannel.CALL_OFFER){
-            if(!foreground||callState!=0){signalCall(SecureChannel.CALL_END,e.callId);return;}
-            callId=e.callId;callState=2;chatDuringCall=false;refreshConnection();
-            incomingCall=dialog().setTitle("Incoming voice call").setMessage(channel.peerName+" is calling.")
-                .setNegativeButton("Decline",(d,w)->endCall(true,"Call declined"))
-                .setPositiveButton("Accept",(d,w)->microphone(()->{if(callState==2&&callId==e.callId&&foreground){if(startVoice())signalCall(SecureChannel.CALL_ACCEPT,e.callId);}}))
-                .setOnCancelListener(d->endCall(true,"Call declined")).create();
-            incomingCall.show();
+            if(!CallLayoutState.acceptIncomingOffer(channel!=null&&channel.verified(),callState)){signalCall(SecureChannel.CALL_END,e.callId);return;}
+            callId=e.callId;callState=2;chatDuringCall=false;answering=false;
+            if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true);}
+            refreshConnection();ringIfVisible();
             ui.postDelayed(()->{if(callId==e.callId&&callState==2)endCall(true,"Missed call");},30000);
         }else if(e.callId==callId&&callId!=0){
             if(e.type==SecureChannel.CALL_ACCEPT&&callState==1)startVoice();
@@ -1041,7 +1110,7 @@ public final class MainActivity extends Activity {
     }
     private boolean startVoice(){
         SecureChannel c=channel;long id=callId,g=generation;
-        if(c==null||!foreground||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){endCall(true,"Call unavailable");return false;}
+        if(!CallLayoutState.canStartAudio(c!=null&&c.verified(),SessionService.microphoneReady(this),checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)){endCall(true,"Call unavailable");return false;}
         try{
             VoiceAudio audio=new VoiceAudio((AudioManager)getSystemService(AUDIO_SERVICE),data->{
                 if(g==generation&&activeVoiceId==id&&channel==c)c.sendCall(SecureChannel.CALL_AUDIO,id,data);
@@ -1052,22 +1121,40 @@ public final class MainActivity extends Activity {
     }
     private void endCall(boolean notifyPeer,String reason){
         long id=callId;callId=0;callState=0;callStartedAt=0;chatDuringCall=false;waveLevel=0;ui.removeCallbacks(callUiTicker);localMuted=false;localHeld=false;remoteHeld=false;microphoneAction=null;activeVoiceId=0;
-        if(incomingCall!=null){incomingCall.dismiss();incomingCall=null;}
+        answering=false;stopRing();
+        if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(false);setTurnScreenOn(false);}
         if(proximity!=null)proximity.close();
         VoiceAudio audio=voice;voice=null;if(audio!=null)audio.close();
+        SessionService.disableMicrophone(this);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(notifyPeer&&id!=0)signalCall(SecureChannel.CALL_END,id);
         if(id!=0&&reason!=null){if(channel!=null&&channel.verified()){setStatus(reason+" • connected to "+channel.peerName);toast(reason);}else setStatus(reason);}
         if(callButton!=null)refreshConnection();
     }
     @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);buildUi();}
-    @Override protected void onStart(){super.onStart();foreground=true;if(recovering&&mode.isEmpty())startRecoveryRadio(recoveryToken);}
+    @Override protected void onStart(){
+        super.onStart();foreground=true;
+        if(recovering&&mode.isEmpty())startRecoveryRadio(recoveryToken);
+        if(callButton!=null)refreshConnection();ringIfVisible();
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!getPreferences(MODE_PRIVATE).getBoolean("notificationAsked",false)){
+            getPreferences(MODE_PRIVATE).edit().putBoolean("notificationAsked",true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},45);
+        }
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);
+        if(intent.getBooleanExtra("notificationCall",false)&&callState!=0&&intent.getLongExtra("notificationCallId",0)==callId){chatDuringCall=false;refreshConnection();}
+    }
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(!hasFocus&&voice!=null){voice.setTalking(false);if(talkButton!=null)updateMediaIcons();}}
     @Override public boolean dispatchTouchEvent(MotionEvent event){
         if(proximity!=null&&proximity.shouldBlockTouch(event))return true;
         return super.dispatchTouchEvent(event);
     }
-    @Override protected void onStop(){foreground=false;if(proximity!=null)proximity.close();if(callState!=0)endCall(true,"Call ended while app was in background");super.onStop();}
+    @Override protected void onStop(){
+        foreground=false;stopRing();ui.removeCallbacks(callUiTicker);
+        if(proximity!=null)proximity.close();if(voice!=null)voice.setTalking(false);
+        syncForegroundSession();super.onStop();
+    }
     private static String messageTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
     private void showEmptyChat(){
         TextView t=text("Messages stay in this private session",12,muted,false);t.setGravity(Gravity.CENTER);padding(t,8,12);chatList.addView(t,new LinearLayout.LayoutParams(-1,-2));
@@ -1110,7 +1197,9 @@ public final class MainActivity extends Activity {
         if(store&&chatScroll!=null&&chatHeader.getVisibility()==View.VISIBLE)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
     }
     @Override public void onBackPressed(){
-        if(callState!=0){if(chatDuringCall)returnToCall();else showChatWhileCalling();return;}
+        if(callState==2){moveTaskToBack(true);return;}
+        if(callState!=0){if(chatDuringCall)moveTaskToBack(true);else showChatWhileCalling();return;}
+        if(CallLayoutState.keepTask(channel!=null&&channel.verified(),recovering)){moveTaskToBack(true);return;}
         super.onBackPressed();
     }
     private void onFailure(long g,String where,Exception e){
@@ -1120,7 +1209,7 @@ public final class MainActivity extends Activity {
             if(!deliberateClosing&&autoRecovery&&resumeMaster!=null&&!mode.isEmpty()){beginRecovery(mode,problem);return;}
             reset(true);setStatus(problem+" • scan again");renderPeers();refreshConnection();});
     }
-    private void reset(boolean removeGroup){forgetRecovery();deliberateClosing=false;stopTransport(removeGroup);}
+    private void reset(boolean removeGroup){forgetRecovery();deliberateClosing=false;stopTransport(removeGroup);SessionService.finish(this);}
     private void stopTransport(boolean removeGroup){
         endCall(false,null);
         synchronized(lock){generation++;connecting=false;closeQuiet(channel);channel=null;closeQuiet(pending);pending=null;closeQuiet(listener);listener=null;}
@@ -1129,7 +1218,7 @@ public final class MainActivity extends Activity {
         hintsSent=false;currentWifiAddress="";currentWifiName="";wifiStarting=false;wifiConfigured=false;btVisible=false;connectingBt=null;confirmationSent=false;wifiInvitePending=false;pairingCode=null;requestOutgoing=false;selectedName="";scanCount=0;btSeen.clear();
         if(bt!=null)try{bt.cancelDiscovery();}catch(Exception ignored){}
         if(p2p!=null&&p2pChannel!=null&&mode.equals("wifi"))try{p2p.stopPeerDiscovery(p2pChannel,null);p2p.clearLocalServices(p2pChannel,null);p2p.clearServiceRequests(p2pChannel,null);if(removeGroup){p2p.cancelConnect(p2pChannel,null);p2p.removeGroup(p2pChannel,null);}}catch(Exception ignored){}
-        mode="";btPeers.clear();wifiPeers.clear();if(deviceList!=null){renderPeers();refreshConnection();}
+        mode="";btPeers.clear();wifiPeers.clear();if(deviceList!=null){renderPeers();refreshConnection();}if(!recovering)SessionService.finish(this);
     }
     private static void closeQuiet(Closeable c){if(c!=null)try{c.close();}catch(Exception ignored){}}
     @Override protected void onDestroy(){reset(true);if(registered)try{unregisterReceiver(receiver);}catch(Exception ignored){};io.shutdownNow();control.shutdownNow();super.onDestroy();}

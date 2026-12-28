@@ -14,6 +14,15 @@ public final class CallLayoutTest {
         check(CallLayoutState.bubbleWidth(320,96,270,50)==96,"short bubble");
         check(CallLayoutState.bubbleWidth(320,96,270,800)==270,"bounded long message");
         check(CallLayoutState.bubbleWidth(65,96,270,800)==65,"narrow layout never overflows");
-        System.out.println("PASS call/chat presentation states, elapsed timer and bounded bubble widths");
+        for(int state=0;state<=3;state++)for(boolean verified:new boolean[]{false,true}){
+            check(CallLayoutState.acceptIncomingOffer(verified,state)==(verified&&state==0),"only verified idle session rings");
+            check(CallLayoutState.showAnswer(verified,state)==(verified&&state==2),"answer only on incoming call");
+        }
+        for(boolean incoming:new boolean[]{false,true})for(boolean background:new boolean[]{false,true})
+            check(CallLayoutState.showBackgroundIncoming(incoming,background)==(incoming&&background),"background ringing notification only for incoming");
+        for(boolean verified:new boolean[]{false,true})for(boolean foregroundMic:new boolean[]{false,true})for(boolean permission:new boolean[]{false,true})
+            check(CallLayoutState.canStartAudio(verified,foregroundMic,permission)==(verified&&foregroundMic&&permission),"audio requires authorized microphone service");
+        check(CallLayoutState.keepTask(true,false)&&CallLayoutState.keepTask(false,true)&&!CallLayoutState.keepTask(false,false),"back retains authenticated or recovering session");
+        System.out.println("PASS call/chat presentation, elapsed timer, bubbles, incoming UI and microphone foreground-service gates");
     }
 }

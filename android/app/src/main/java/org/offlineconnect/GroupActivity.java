@@ -21,7 +21,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Optional foreground Bluetooth or Wi-Fi Direct group voice room, independent of direct sessions.
+/** Optional Bluetooth or Wi-Fi Direct group voice room, independent of direct sessions.
  * Each guest authenticates with host individually. Host decrypts and mix-minus
  * relays audio; guests do not have end-to-end encrypted links to one another. */
 public final class GroupActivity extends Activity {
@@ -47,6 +47,7 @@ public final class GroupActivity extends Activity {
     private volatile boolean joining;
     private int participants;
     private long room;
+    private long groupStartedAt;
     private String name="My device";
     private Runnable afterPermission;
     private TextView status,members;
@@ -310,17 +311,24 @@ public final class GroupActivity extends Activity {
     private boolean startAudio(int g)throws Exception{
         CompletableFuture<Boolean> result=new CompletableFuture<>();
         ui.post(()->{
-            if(!valid(g)||!foreground){result.complete(false);return;}
+            if(!valid(g)){result.complete(false);return;}
             if(voice!=null){result.complete(true);return;}
-            try{
-                final boolean isHost=hosting;final GroupVoiceMixer currentMixer=mixer;final Peer currentHost=hostPeer;
-                VoiceAudio a=new VoiceAudio((AudioManager)getSystemService(AUDIO_SERVICE),frame->{
-                    if(!valid(g)||muted)return;
-                    if(isHost)currentMixer.offer(0,frame);
-                    else if(currentHost!=null)currentHost.offer(frame);
-                },()->ui.post(()->{if(valid(g))stopRoom("Audio unavailable");}));
-                voice=a;a.start();proximity.update(foreground,a.isSpeaker());getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);result.complete(true);showRoom();
-            }catch(RuntimeException ex){voice=null;result.complete(false);}
+            if(!foreground){result.complete(false);return;}
+            if(!SessionService.begin(this,"Offline Connect group voice","Preparing voice room",()->stopRoom("Disconnected"),()->stopRoom("Left group"),()->{})){result.complete(false);return;}
+            SessionService.enableMicrophone(this,()->foreground,ok->{
+                if(!ok||!valid(g)||!foreground){SessionService.finish(this);result.complete(false);return;}
+                if(voice!=null){result.complete(true);return;}
+                try{
+                    final boolean isHost=hosting;final GroupVoiceMixer currentMixer=mixer;final Peer currentHost=hostPeer;
+                    VoiceAudio a=new VoiceAudio((AudioManager)getSystemService(AUDIO_SERVICE),frame->{
+                        if(!valid(g)||muted)return;
+                        if(isHost)currentMixer.offer(0,frame);
+                        else if(currentHost!=null)currentHost.offer(frame);
+                    },()->ui.post(()->{if(valid(g))stopRoom("Audio unavailable");}));
+                    voice=a;a.start();groupStartedAt=SystemClock.elapsedRealtime();proximity.update(foreground,a.isSpeaker());
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);syncGroupNotification();result.complete(true);showRoom();
+                }catch(RuntimeException ex){VoiceAudio a=voice;voice=null;if(a!=null)a.close();SessionService.finish(this);result.complete(false);}
+            });
         });
         return result.get(10,TimeUnit.SECONDS);
     }
@@ -396,14 +404,18 @@ public final class GroupActivity extends Activity {
         Peer p=hostPeer;hostPeer=null;if(p!=null)p.close();
         if(proximity!=null)proximity.close();
         VoiceAudio a=voice;voice=null;if(a!=null)a.close();
-        hosting=false;participants=0;muted=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        groupStartedAt=0;SessionService.finish(this);hosting=false;participants=0;muted=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(devices!=null)devices.removeAllViews();
         if(status!=null&&!message.isEmpty())status.setText(message);if(choices!=null)showRoom();
         if(muteButton!=null){muteButton.setImageResource(android.R.drawable.ic_btn_speak_now);muteButton.setColorFilter(palette.onAccent);muteButton.setBackground(round(accent,28));muteButton.setContentDescription("Mute microphone");}
     }
-    @Override protected void onStart(){super.onStart();foreground=true;}
+    private void syncGroupNotification(){
+        if(voice!=null&&SessionService.owns(this))SessionService.update(this,"Offline Connect group voice",(hosting?"Hosting":"Joined")+" • "+(wifi!=null?"Wi-Fi Direct":"Bluetooth")+" • Group call active",false,!foreground,room==0?1:room,groupStartedAt);
+    }
+    @Override protected void onStart(){super.onStart();foreground=true;if(voice!=null){proximity.update(true,voice.isSpeaker());syncGroupNotification();}}
+    @Override public void onBackPressed(){if(voice!=null){moveTaskToBack(true);return;}super.onBackPressed();}
     @Override public boolean dispatchTouchEvent(MotionEvent e){if(proximity!=null&&proximity.shouldBlockTouch(e))return true;return super.dispatchTouchEvent(e);}
-    @Override protected void onStop(){foreground=false;if(proximity!=null)proximity.close();super.onStop();if(running.get()&&voice!=null)stopRoom("Group ended while app was in background");}
+    @Override protected void onStop(){foreground=false;if(proximity!=null)proximity.close();syncGroupNotification();super.onStop();}
     @Override protected void onDestroy(){stopRoom("");if(receiverRegistered)try{unregisterReceiver(receiver);}catch(Exception ignored){}io.shutdownNow();super.onDestroy();}
     private static String safe(Exception e){String s=e.getMessage();return s==null?e.getClass().getSimpleName():s.replaceAll("[\\p{Cntrl}\\p{Cf}]","").substring(0,Math.min(100,s.replaceAll("[\\p{Cntrl}\\p{Cf}]","").length()));}
     private static void close(Closeable c){if(c!=null)try{c.close();}catch(Exception ignored){}}

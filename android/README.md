@@ -1,7 +1,7 @@
-# Offline Connect — Android v0.9.0
+# Offline Connect — Android v0.10.0
 A free, open-source offline communicator. Android first (Android 8.0 / API 26 and newer), iPhone later.
 
-**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.9 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
+**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.10 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
 
 ## Nearby radar and request-first pairing
 1. Open the app on both phones; choose the same radio. For Bluetooth approve visibility and any system pairing prompt. For Wi-Fi Direct turn on Wi-Fi and Location, and grant Nearby Devices permission. Mobile data can be off.
@@ -9,6 +9,11 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 3. Accept Android's connection invitation if prompted. The receiving app then displays a connection request. Accept only the person you expect.
 4. Only after acceptance, the receiver sees an eight-digit code (including leading zeros). Share it in person. The sender's input prompt appears after acceptance. Enter the code on the requesting phone.
 5. Once the code is authenticated and both peers are ready, send messages or tap Voice call. If a request fails, choose the radio again; codes are fresh per request. If both phones tap each other simultaneously, retry with only one sender.
+
+## Changes in v0.10
+- An incoming direct voice call uses the actual themed call screen with a green answer and red decline icon, not a modal dialog. In-app ringtone and a 30-second timeout; no automatic answer. If the app is behind another app, Android presents an incoming-call notification and, when allowed by the OS, a full-screen incoming-call intent. Tap the alert to open answer/decline. Grant notification and (on Android 14+) optional full-screen call permission in Settings and appearance. Android may use a heads-up alert rather than opening an Activity when unlocked.
+- A user-initiated foreground connected-device service keeps the verified socket and process active when switching apps. A microphone foreground service type is activated from the visible call UI before placing or accepting the call. Ongoing calls (including established group rooms) no longer terminate in onStop. The notification shows peer and radio, call state/timer, opens the call and offers end/disconnect. Back minimizes an authenticated direct session or active group instead of ending it. The proximity guard releases outside the app. Explicit disconnect/leave, link failure or force-stop still interrupts the session; activity/process destruction can require fresh pairing. Recovery may need the app reopened for radio permission prompts. No microphone starts without the user placing or accepting a call; audio is never saved.
+- Physical background call/audio, lock-screen permissions, OEM power management and notification delivery need testing on the actual phones. This is not yet a system Telecom integration.
 
 ## Changes in v0.9
 - Native one-to-one call screen now follows the design boards: full-height layout with prominent peer monogram, caller name, real elapsed call timer, speech activity waveform sampled from already-transmitted/played audio, and two rows of three circular icon-only buttons (mute, hold, speaker; volume, push-to-talk, hang up). A small chat icon allows messaging during a live call; the top call icon returns to the call screen. Incoming/outgoing states show a clear cancel/hang-up icon. No audio recording or additional audio transmission is added.
