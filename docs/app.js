@@ -19,7 +19,7 @@ function error(message){status('Connection issue',message,'error')}
 function friendly(e){const msg=e instanceof Error?e.message:String(e);return /network is down/i.test(msg)?'This browser does not allow WebRTC while the network is down. Connect both devices to the same Wi-Fi or hotspot, keep Wi-Fi enabled, and try Chrome or Edge.':msg}
 function candidateSummary(sdp){const out={udp:0,tcp:0,mdns:0,ip:0};for(const line of (sdp||'').split(/\r?\n/)){if(!line.startsWith('a=candidate:'))continue;const a=line.trim().split(/\s+/);if(a[2]==='udp')out.udp++;if(a[2]==='tcp')out.tcp++;if(/\.local\.?$/i.test(a[4]||''))out.mdns++;else out.ip++;}return out}
 function reportReason(reason){const r=String(reason).toLowerCase();if(!r)return 'none';if(r.includes('candidate'))return 'local candidate issue';if(r.includes('timed out')||r.includes('could not open'))return 'local connection timeout';if(r.includes('failed')||r.includes('interrupted'))return 'connection failure';if(r.includes('code')||r.includes('description'))return 'pairing code issue';if(r.includes('permission')||r.includes('browser'))return 'browser or permission issue';return 'other status'}
-function connectionReport(reason=''){return JSON.stringify({version:'0.3.0',phase,role:role||'none',iceGathering:pc?.iceGatheringState||'none',iceConnection:pc?.iceConnectionState||'none',connection:pc?.connectionState||'none',local: candidateSummary((role==='create'?offer:answer)?.sdp||pc?.localDescription?.sdp),remote:candidateSummary((role==='create'?answer:offer)?.sdp),manualLocalAddress:!!localIPv4,channel:dc?.readyState||'none',reason:reportReason(reason)},null,2)}
+function connectionReport(reason=''){return JSON.stringify({version:'0.4.0',phase,role:role||'none',iceGathering:pc?.iceGatheringState||'none',iceConnection:pc?.iceConnectionState||'none',connection:pc?.connectionState||'none',local: candidateSummary((role==='create'?offer:answer)?.sdp||pc?.localDescription?.sdp),remote:candidateSummary((role==='create'?answer:offer)?.sdp),manualLocalAddress:!!localIPv4,channel:dc?.readyState||'none',reason:reportReason(reason)},null,2)}
 function newFatal(message){lastReport=connectionReport(message);reset(false);error(message)}
 function base64(bytes){let text='';for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(text).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
 function unbase64(s){if(!/^[a-zA-Z0-9_-]+$/.test(s))throw Error('Invalid code characters');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}
@@ -71,7 +71,7 @@ async function parseCode(value,expected){
  const s=value.trim().replace(/\s+/g,'');if(!s||s.length>MAX_CODE)throw Error('Invalid or missing pairing code');
  let bytes;if(s.startsWith('OC1Z.')){if(typeof DecompressionStream==='undefined')throw Error('This browser cannot read compressed pairing codes');bytes=await transform(unbase64(s.slice(5)),DecompressionStream,MAX_CODE)}else if(s.startsWith('OC1.'))bytes=unbase64(s.slice(4));else throw Error('This is not an Offline Connect pairing code');
  let o;try{o=JSON.parse(dec.decode(bytes))}catch{throw Error('The code could not be read')}
- if(!o||o.v!==3||o.type!==expected||typeof o.sdp!=='string'||o.sdp.length>MAX_CODE||typeof o.id!=='string'||!/^[0-9a-f]{32}$/.test(o.id))throw Error('Wrong pairing code type or version. Open web 0.3 on both devices.');
+ if(!o||o.v!==3||o.type!==expected||typeof o.sdp!=='string'||o.sdp.length>MAX_CODE||typeof o.id!=='string'||!/^[0-9a-f]{32}$/.test(o.id))throw Error('Wrong pairing code type or version. Open web 0.4 on both devices.');
  checkSDP(o.sdp);return {v:3,type:o.type,id:o.id,sdp:o.sdp};
 }
 function hex(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')}
@@ -83,10 +83,10 @@ function support(){if(!window.RTCPeerConnection)throw Error('This browser lacks 
 function current(g){if(g!==generation)throw Error('Connection was cancelled')}
 function clearMessages(){for(const url of objectURLs)URL.revokeObjectURL(url);objectURLs=[];$('messages').replaceChildren();const empty=document.createElement('div');empty.className='empty';empty.innerHTML='<div class="empty-icon">◎</div><strong>No messages yet</strong><p>Pair with someone on your local network to start chatting.</p>';$('messages').append(empty)}
 function reset(clear=true){
- finishCall(false);peerCalls=false;generation++;phase='idle';localIPv4='';ready=false;localVerified=peerVerified=false;role='';offer=answer=null;fingerprint='';peerName='Peer';incoming=outgoing=null;messageChain=Promise.resolve();
+ stopScan();applying=false;$('qr').replaceChildren();$('qrHelp').textContent='';$('scanStatus').textContent='';visible('useQR',false);$('manualIn').open=false;$('manualOut').open=false;finishCall(false);peerCalls=false;generation++;phase='idle';localIPv4='';ready=false;localVerified=peerVerified=false;role='';offer=answer=null;fingerprint='';peerName='Peer';incoming=outgoing=null;messageChain=Promise.resolve();
  if(connectionTimer)clearTimeout(connectionTimer);connectionTimer=null;
  const oldDC=dc,oldPC=pc;dc=pc=null;try{if(oldDC)oldDC.close()}catch{}try{if(oldPC)oldPC.close()}catch{}
- $('nickname').disabled=false;$('localIP').disabled=false;$('inCode').value='';$('outCode').value='';currentOutput='';$('accept').disabled=false;$('apply').disabled=false;
+ $('nickname').disabled=false;$('localIP').disabled=false;$('inCode').value='';$('outCode').value='';currentOutput='';$('accept').disabled=false;$('apply').disabled=false;$('useQR').disabled=false;
  for(const id of ['exchange','outBlock','inBlock','verification','paired','filePanel','disconnect'])visible(id,false);visible('roles',true);
  document.body.classList.remove('connected');$('avatar').textContent='OC';$('chatTitle').textContent='Conversation';for(const id of ['voiceCall','videoCall','returnCall','chatDisconnect'])visible(id,false);$('chatSubtitle').textContent='Waiting for verified connection';$('connectionType').textContent='Offline';$('message').disabled=$('send').disabled=$('attach').disabled=true;
  if(clear)clearMessages();status('Ready to pair','Both devices must open Offline Connect.');
@@ -121,41 +121,85 @@ async function gather(description,g){
  const raw=active.localDescription;
  return {type:raw.type,sdp:addManualCandidates(trimLocalCandidates(raw.sdp),localIPv4)};
 }
-function step(label,title,help,incomingLabel){$('stepLabel').textContent=label;$('stepTitle').textContent=title;$('stepHelp').textContent=help;if(incomingLabel)$('inLabel').textContent=incomingLabel}
-async function output(obj,g){const code=await makeCode(obj);current(g);currentOutput=code;$('outCode').value=code;visible('outBlock',true)}
+function step(label,title,help,incomingLabel){$('stepLabel').textContent=label;$('stepTitle').textContent=title;$('stepHelp').textContent=help;if(incomingLabel){$('inLabel').textContent=incomingLabel;$('scanTitle').textContent=role==='create'?'Scan answer QR':'Scan offer QR'}}
+// QR transport uses the exact same locally generated offer/answer as the text fallback.
+let qrStream=null, qrLoop=0, scanEpoch=0, applying=false;
+function makeQR(code){
+ if(typeof qrcode!=='function')throw Error('QR generator unavailable');
+ for(const level of ['M','L']){try{const qr=qrcode(0,level);qr.addData(code,'Byte');qr.make();return qr}catch{}}
+ throw Error('Connection code is too large for one QR. Use the saved code file.');
+}
+function renderQR(code,type){
+ $('qr').replaceChildren();$('qrHelp').textContent='';$('qrTitle').textContent=type==='offer'?'Scan this offer QR':'Scan this answer QR';
+ try{const qr=makeQR(code);$('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});visible('qr',true)}
+ catch(e){visible('qr',false);$('qrHelp').textContent=friendly(e);$('manualOut').open=true}
+}
+function stopScan(){
+ scanEpoch++;if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null}
+ if(qrLoop){cancelAnimationFrame(qrLoop);qrLoop=0}
+ $('camera').srcObject=null;visible('cameraPanel',false);$('scan').disabled=false;
+}
+function scanInput(code){
+ if(typeof code!=='string'||code.length>MAX_CODE||!/^OC1Z?\.[a-zA-Z0-9_-]+$/.test(code))return false;
+ $('inCode').value=code;visible('useQR',true);$('scanStatus').textContent='QR captured. Select Use scanned code to continue.';return true;
+}
+async function scan(){
+ if(qrStream||applying||$('inBlock').hidden)return;
+ stopScan();const epoch=scanEpoch,g=generation;$('scan').disabled=true;visible('useQR',false);$('scanStatus').textContent='Requesting camera…';
+ try{
+  if(!navigator.mediaDevices?.getUserMedia||typeof jsQR!=='function')throw Error('Camera scanning is unavailable. Paste or open the saved code instead.');
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});
+  if(epoch!==scanEpoch||g!==generation||$('inBlock').hidden){stream.getTracks().forEach(t=>t.stop());return}
+  qrStream=stream;$('camera').srcObject=stream;visible('cameraPanel',true);await $('camera').play();
+  if(epoch!==scanEpoch||g!==generation)return;
+  $('scanStatus').textContent='Scanning…';
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});let last=0;
+  if(!ctx)throw Error('QR scanner could not start.');
+  const loop=t=>{
+   if(epoch!==scanEpoch||g!==generation||!qrStream)return;
+   try{const v=$('camera');if(t-last>190&&v.videoWidth&&v.videoHeight){
+    last=t;const scale=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));canvas.width=Math.round(v.videoWidth*scale);canvas.height=Math.round(v.videoHeight*scale);
+    ctx.drawImage(v,0,0,canvas.width,canvas.height);const img=ctx.getImageData(0,0,canvas.width,canvas.height),result=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+    if(result?.data&&scanInput(result.data)){stopScan();return}
+    if(result?.data)$('scanStatus').textContent='Not an Offline Connect pairing QR. Try the other device’s QR.';
+   }qrLoop=requestAnimationFrame(loop)}catch(e){stopScan();$('scanStatus').textContent=friendly(e)}
+  };qrLoop=requestAnimationFrame(loop);
+ }catch(e){if(epoch===scanEpoch&&g===generation){stopScan();$('scanStatus').textContent='Camera unavailable: '+friendly(e);$('manualIn').open=true}}
+}
+async function output(obj,g){const code=await makeCode(obj);current(g);currentOutput=code;$('outCode').value=code;visible('outBlock',true);renderQR(code,obj.type)}
 async function create(){
  let g;try{g=begin('create');createPeer(g);bindChannel(pc.createDataChannel('offline-connect-v1',{ordered:true}),g);if(pc.addTransceiver){pc.addTransceiver('audio',{direction:'sendrecv'});pc.addTransceiver('video',{direction:'sendrecv'});}
  phase='gathering-offer';step('Step 1 of 2','Creating your offer','Wait for local network discovery.');status('Finding local network','Generating a connection offer…');
  const desc=await gather(await pc.createOffer(),g);offer={v:3,type:'offer',id:randomID(),sdp:desc.sdp};await output(offer,g);
- phase='offer-ready';step('Step 1 of 2','Send this offer to device B','On device B, select Join connection and paste or open the offer. Device B will create an answer; paste or open it here.','Paste the answer from the other device');visible('inBlock',true);
- status('Offer ready','Exchange the code with your intended peer. Keep both tabs open.');
+ phase='offer-ready';step('Step 1 of 2','Send this offer to device B','On device B, select Join connection and scan this offer QR. Then scan B’s answer QR below.','Paste the answer from the other device');visible('inBlock',true);
+ status('Offer ready','Show this QR to your intended peer. Keep both tabs open.');
  }catch(e){if(g===undefined||g===generation)newFatal(friendly(e))}
 }
 async function join(){
- try{begin('join');phase='waiting-offer';step('Step 1 of 2','Enter the offer','Paste or open the offer from the device that selected Create connection.','Offer code');visible('inBlock',true);status('Waiting for offer','Paste or open the other device’s code.')}
+ try{begin('join');phase='waiting-offer';step('Step 1 of 2','Scan the offer','Scan the offer QR from the device that selected Create connection.','Offer code');visible('inBlock',true);status('Waiting for offer','Scan the other device’s QR.')}
  catch(e){newFatal(friendly(e))}
 }
 async function apply(){
- const g=generation;$('apply').disabled=true;
+ if(applying)return;stopScan();applying=true;const g=generation;$('apply').disabled=true;$('useQR').disabled=true;$('scan').disabled=true;
  try{
   if(role==='join'&&!offer){
    const input=await parseCode($('inCode').value,'offer');current(g);offer=input;createPeer(g);await pc.setRemoteDescription({type:offer.type,sdp:offer.sdp});current(g);for(const t of pc.getTransceivers?.()||[]){if(['audio','video'].includes(t.receiver.track.kind))t.direction='sendrecv'}
    phase='gathering-answer';status('Preparing answer','Generating this device’s local candidates…');const desc=await gather(await pc.createAnswer(),g);
    answer={v:3,type:'answer',id:offer.id,sdp:desc.sdp};await output(answer,g);fingerprint=await makeFingerprint();current(g);
-   visible('inBlock',false);phase='answer-ready';step('Step 2 of 2','Return this answer to device A','On device A, paste or open this answer. Do not close either tab.');status('Answer ready','Return the answer code to device A.');waitConnection(g,OFFER_WAIT_MS);maybeVerify();
+   visible('inBlock',false);phase='answer-ready';step('Step 2 of 2','Return this answer to device A','On device A, scan this answer QR. Do not close either tab.');status('Answer ready','Show the answer QR to device A.');waitConnection(g,OFFER_WAIT_MS);maybeVerify();
   }else if(role==='create'&&offer&&!answer){
    const input=await parseCode($('inCode').value,'answer');current(g);if(input.id!==offer.id)throw Error('This answer belongs to a different offer');
    answer=input;fingerprint=await makeFingerprint();current(g);await pc.setRemoteDescription({type:answer.type,sdp:answer.sdp});current(g);
    visible('inBlock',false);visible('outBlock',false);phase='connecting';step('Step 2 of 2','Connecting','Waiting for the direct local link.');status('Connecting','Keep both devices on the same hotspot.');waitConnection(g,CONNECT_WAIT_MS);maybeVerify();
   }else throw Error('Start a new connection first');
  }catch(e){if(g!==generation)return;if(pc&&(pc.signalingState==='stable'||role==='join'&&offer)){newFatal(friendly(e))}else{error(friendly(e));if(role==='create')answer=null}}
- finally{if(g===generation)$('apply').disabled=false}
+ finally{if(g===generation){applying=false;$('apply').disabled=false;$('useQR').disabled=false;$('scan').disabled=false}}
 }
 function waitConnection(g,ms=CONNECT_WAIT_MS){if(connectionTimer)clearTimeout(connectionTimer);connectionTimer=setTimeout(()=>{if(g===generation&&!ready&&(!dc||dc.readyState!=='open')){const msg='Could not open a direct local link. Verify the same hotspot and local-network permissions. If it uses masked local addresses, try the optional manual IPv4 fallback or native Android.';lastReport=connectionReport(msg);if(phase==='answer-ready')status('Connection timed out',msg,'error');else newFatal(msg)}},ms)}
-function maybeVerify(){if(ready||!dc||dc.readyState!=='open'||!fingerprint)return;if(connectionTimer){clearTimeout(connectionTimer);connectionTimer=null}visible('exchange',false);visible('verification',true);$('fingerprint').textContent=shortFingerprint(fingerprint);$('fullFingerprint').textContent=fingerprint;phase='verifying';$('accept').disabled=localVerified;status('Verify your peer','Compare the 8-digit code in person.','active');if(localVerified&&peerVerified)markReady()}
+function maybeVerify(){if(ready||!dc||dc.readyState!=='open'||!fingerprint)return;if(connectionTimer){clearTimeout(connectionTimer);connectionTimer=null}stopScan();$('qr').replaceChildren();visible('exchange',false);visible('verification',true);$('fingerprint').textContent=shortFingerprint(fingerprint);$('fullFingerprint').textContent=fingerprint;phase='verifying';$('accept').disabled=localVerified;status('Verify your peer','Compare the 8-digit code in person.','active');if(localVerified&&peerVerified)markReady()}
 function sendJSON(obj){if(!dc||dc.readyState!=='open')throw Error('The connection is not open');dc.send(JSON.stringify(obj))}
 function accept(){if(!fingerprint||!dc||dc.readyState!=='open'||localVerified)return;localVerified=true;$('accept').disabled=true;try{sendJSON({t:'ready',name:localName,code:fingerprint,calls:mediaReady()});status('Verification accepted','Waiting for your peer to approve.','active');if(peerVerified)markReady()}catch(e){newFatal(friendly(e))}}
-function markReady(){if(ready||!localVerified||!peerVerified)return;ready=true;phase='ready';visible('verification',false);visible('paired',true);$('peerLabel').textContent='Verified: '+peerName;$('chatSubtitle').textContent='Chatting with '+peerName;$('connectionType').textContent='Local Wi-Fi';document.body.classList.add('connected');$('chatTitle').textContent=peerName;$('avatar').textContent=initials(peerName);visible('chatDisconnect',true);visible('voiceCall',peerCalls&&mediaReady());visible('videoCall',peerCalls&&mediaReady());$('message').disabled=$('send').disabled=$('attach').disabled=false;status('Verified connection','Local encrypted WebRTC channel.','active');if(!peerCalls||!mediaReady())bubble('System','Messaging is ready. Calls require web 0.3 on both devices and a browser with microphone/camera support.')}
+function markReady(){if(ready||!localVerified||!peerVerified)return;ready=true;phase='ready';visible('verification',false);visible('paired',true);$('peerLabel').textContent='Verified: '+peerName;$('chatSubtitle').textContent='Chatting with '+peerName;$('connectionType').textContent='Local Wi-Fi';document.body.classList.add('connected');$('chatTitle').textContent=peerName;$('avatar').textContent=initials(peerName);visible('chatDisconnect',true);visible('voiceCall',peerCalls&&mediaReady());visible('videoCall',peerCalls&&mediaReady());$('message').disabled=$('send').disabled=$('attach').disabled=false;status('Verified connection','Local encrypted WebRTC channel.','active');if(!peerCalls||!mediaReady())bubble('System','Messaging is ready. Calls require web 0.4 on both devices and a browser with microphone/camera support.')}
 function normalizeName(name){return typeof name==='string'?(name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40)||'Peer'):'Peer'}
 function bubble(who,value,own=false,download=null){
  const list=$('messages');const empty=list.querySelector('.empty');if(empty)empty.remove();const box=document.createElement('div');box.className='bubble'+(own?' mine':'');const meta=document.createElement('div');meta.className='meta';meta.textContent=who+' · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});box.append(meta);
@@ -308,10 +352,10 @@ $('holdCall').onclick=()=>{if(call?.state==='active'){call.localHold=!call.local
 $('cameraCall').onclick=()=>{if(call?.state==='active'){call.cameraOff=!call.cameraOff;applyMedia(call);renderCall()}};
 $('playAudio').onclick=()=>$('remoteAudio').play().then(()=>visible('playAudio',false)).catch(()=>{});
 $('callChat').onclick=()=>{if(call?.state==='active')callUI(false)};$('returnCall').onclick=()=>{if(call){callUI(true);renderCall()}};$('chatDisconnect').onclick=()=>reset(false);
-$('create').onclick=create;$('join').onclick=join;$('apply').onclick=apply;$('disconnect').onclick=()=>reset(false);$('reject').onclick=()=>{reset(false);status('Connection rejected','No messages were released.','error')};$('accept').onclick=accept;
+$('scan').onclick=scan;$('stopCamera').onclick=()=>{stopScan();$('scanStatus').textContent='Camera stopped.'};$('useQR').onclick=apply;$('create').onclick=create;$('join').onclick=join;$('apply').onclick=apply;$('disconnect').onclick=()=>reset(false);$('reject').onclick=()=>{reset(false);status('Connection rejected','No messages were released.','error')};$('accept').onclick=accept;
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(currentOutput);status('Code copied','Paste it on the other device.')}catch{$('outCode').focus();$('outCode').select();status('Code selected','Copy it manually.')}};$('saveCode').onclick=()=>downloadText('offline-connect-'+(role==='create'?'offer':'answer')+'.txt',currentOutput);
 $('loadCode').onclick=()=>$('codeFile').click();$('codeFile').onchange=async()=>{const file=$('codeFile').files[0];if(file&&file.size<=MAX_CODE){$('inCode').value=await file.text();status('Code loaded','Select Use code to continue.')}else if(file)error('Code file is too large.');$('codeFile').value=''};
 $('report').onclick=async()=>{const value=lastReport||connectionReport($('statusDetail').textContent);$('reportText').value=value;visible('reportText',true);try{await navigator.clipboard.writeText(value);$('report').textContent='Report copied'}catch{$('reportText').select();$('report').textContent='Select and copy report'}}; $('compose').onsubmit=sendText;$('attach').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];$('fileInput').value='';void chooseFile(file)};$('fileAccept').onclick=allowFile;$('fileDecline').onclick=declineFile;
-window.addEventListener('pagehide',()=>{finishCall(false);try{if(pc)pc.close()}catch{}});
+window.addEventListener('pagehide',()=>{stopScan();finishCall(false);try{if(pc)pc.close()}catch{}});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.isSecureContext){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('cacheStatus').textContent='Offline shell ready'}).catch(()=>{$('cacheStatus').textContent='Cache unavailable — keep tab open'})}else {$('cacheStatus').textContent=location.protocol==='file:'?'Standalone HTML':'Use HTTPS / offline HTML'}
 })();
