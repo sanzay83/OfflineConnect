@@ -38,3 +38,8 @@ body.connected .chathead{flex:none}
 #cameraPanel{margin:10px 0}#camera{display:block;width:100%;max-height:320px;background:#101418;border-radius:12px;object-fit:contain}
 #scanStatus,#qrHelp{overflow-wrap:anywhere}
 #manualIn,#manualOut{margin-top:12px}#manualIn label,#manualOut label{margin-top:10px}
+
+/* Compact animated QR uses far fewer modules than the full connection QR. */
+.qr{max-width:204px;border-radius:5px}
+.qr.large{max-width:420px;border-radius:12px}
+#qrHelp{text-align:center}#qrMode{display:block;margin:8px auto}
