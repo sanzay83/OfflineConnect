@@ -39,7 +39,9 @@ body.connected .chathead{flex:none}
 #scanStatus,#qrHelp{overflow-wrap:anywhere}
 #manualIn,#manualOut{margin-top:12px}#manualIn label,#manualOut label{margin-top:10px}
 
-/* Compact animated QR uses far fewer modules than the full connection QR. */
-.qr{max-width:204px;border-radius:5px}
-.qr.large{max-width:420px;border-radius:12px}
-#qrHelp{text-align:center}#qrMode{display:block;margin:8px auto}
+.qr{max-width:256px;border-radius:4px}
+.qr.large{max-width:460px}
+#enlargeQR,#scanImage{display:block;margin:8px auto}
+#cameraView{position:relative;width:100%;border-radius:12px;overflow:hidden}
+#camera{max-height:380px}
+.scan-guide{pointer-events:none;position:absolute;width:64%;aspect-ratio:1;max-height:80%;top:50%;left:50%;transform:translate(-50%,-50%);border:2px solid white;border-radius:9px;box-shadow:0 0 0 1px #0008}
