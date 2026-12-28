@@ -1,6 +1,6 @@
-# Offline Connect — v0.2 browser / v0.10 Android
+# Offline Connect — v0.3 browser / v0.10 Android
 
-[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.10.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.10.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
+[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.10.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.10.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.3.html)
 
 Free and open-source, Apache-2.0. Both versions are early development prototypes, not independently audited; native v0.2 Bluetooth messaging was confirmed by the owner.
 
@@ -11,24 +11,27 @@ Android v0.9 updates direct call and messaging layouts to match the visual conce
 
 Incoming direct calls now have a full-screen answer/decline UI. A foreground service and ongoing connection notification retain the session and established calls on ordinary app switches; notification actions open the call or disconnect. Android notification and optional full-screen permission govern background alerts. Force-stop, activity/process destruction, loss of radio link and device power policies can still interrupt a session. Physical handset background behavior remains to be verified.
 
-## Browser companion
-A static local-network messenger, no account required in the app itself. Open the same app on both phones or laptops before going offline. No separate router is required: one Android phone can create a hotspot with mobile data off, if supported by the device, and the other phone or laptop can join it. This depends on the operating system, hotspot and browser permitting peer communication. Native Android is still needed for true Wi-Fi Direct or Bluetooth without hotspot setup.
+## Browser companion 0.3
+
+- Six selectable appearances (Material You, Neon Pulse, Liquid Glass, Ocean Minimal, Sunset Soft, Slate Pro), each in light and dark mode.
+- Responsive chat-only connected view, icon controls, Unicode messages, consent-based file transfers up to 10 MB, and browser-to-browser voice/video call UI.
+- Incoming calls have answer/decline buttons. Active calls offer mute, hold/resume, camera toggle for video, and hang-up; return to chat without deliberately ending the call. Microphone/camera are requested only when dialing or answering. No call recording.
+- No QR required. Pairing exchanges full offer/answer codes or code files, then both compare eight numeric digits in person. Expand the full fingerprint for stronger verification.
+- Works on a local Wi-Fi network or one phone's hotspot (mobile data can be off). True phone-to-phone Bluetooth and Wi-Fi Direct require the native app. No server, account, external STUN/TURN, or internet needed after the web app is loaded/cached.
 
 ## How to try
-1. Join the same local Wi-Fi network or hotspot on the two devices. Enable any local network permission the browser asks for.
-2. On device A select Create connection. On device B select Join connection. Scan A's QR code using the in-app scanner (it applies the code automatically), or paste/open A's full offer code.
-3. Device B generates an answer; scan/paste/open its answer on A. After the local channel opens, both screens show an 8-character verification code derived from the transcript. Expand the full comparison code for extra verification.
-4. Compare **all characters in person**. Both must tap Codes match. Reject any mismatch, unexpected peer or unexpected code.
-5. Send a text message in each direction. Try an accepted file up to 10 MB; receiver can save it manually after SHA-256 integrity checking. No file is opened automatically.
-6. Keep both tabs open. Try with mobile data disabled. If the connection fails, confirm both devices share the same hotspot and local-network permission is enabled. Some hotspots cannot resolve browser-masked mDNS addresses. Under Connection troubleshooting, each user can optionally enter their own private IPv4 from Wi-Fi/network settings before pairing; this shares additional direct host candidates only with their chosen peer. Use the local gateway address from the connected device’s Wi-Fi details for the hotspot host only if confirmed, not an arbitrary address. This cannot fix hotspot isolation or OS policy blocking direct traffic. Copy connection report provides candidate counts and connection states without including pairing codes or local IP addresses.
+1. Open the updated web 0.3 on both devices and join the same local network/hotspot. Grant any browser local network permission. Open before losing internet or use the downloadable standalone HTML (local-file support varies).
+2. On A choose Create connection. On B choose Join connection, paste A's complete offer or open its saved code file.
+3. B generates an answer; paste/open the complete answer on A. Both compare all eight digits (or the full fingerprint for stronger assurance) in person, then select Codes match. Reject mismatches.
+4. Send a message or file, or tap the top phone/video icon to call. The recipient accepts or declines. Grant microphone/camera only when placing or answering the call.
+5. Keep both tabs open. Background/lock-screen audio varies by operating system and browser; the web app cannot guarantee continuous background operation. Try Chrome or Edge if a browser rejects WebRTC while offline.
+6. If pairing fails, check both devices share the same network and local network permission. Optional private IPv4 fallback may help when masked mDNS addresses are blocked; enter only your own confirmed private address. The connection report contains candidate counts and states, not pairing codes or addresses.
 
-**An 8-character code alone cannot establish a serverless browser link.** WebRTC still requires an offer/answer exchange containing network and session negotiation data. QR scanning exchanges these directly; the 8-character code is only for peer verification, not a room lookup. The native Android app now uses Bluetooth and Wi-Fi Direct nearby-device discovery, explicit consent, and an eight-digit numeric join code. A future local signaling helper would be needed for a code-only browser flow.
+**An eight-digit code alone cannot create a serverless browser link.** The full offer/answer carries required network and session negotiation data; numeric digits verify the peer, not discover a room. Browser v0.3 requires the same version on both peers. Native Android uses explicit request-first eight-digit pairing without QR.
 
-A hosted HTTPS copy can install a PWA cache after first load. The standalone HTML bundles all program files and can be distributed directly without sign-in or internet; local file execution and camera permissions vary among browsers, so use the paste method where scanning is unavailable. The static web source is in `docs/`, suitable for GitHub Pages from main /docs or any static HTTPS host. The standalone HTML is also available in that folder. The offline app is one-to-one only and uses WebRTC with `iceServers:[]`, no public STUN/TURN, no external backend, no analytics, no ads. Only local/private/mDNS host candidates are allowed. Its browser-to-browser DTLS channel is encrypted; peer verification hashes the exact offer and answer. It is a development prototype, not independently audited, not a substitute for emergency communications.
+Browser text and file data use encrypted WebRTC DTLS; negotiated audio/video use WebRTC encrypted media. Only private/local/mDNS host candidates are allowed in shared descriptions, with no external ICE servers. The offline PWA shell is cached after loading, and the standalone HTML bundles the code and styles. Messages/files are held in session memory; appearance and nickname are stored locally. Not independently audited, not appropriate for emergency communications.
 
-Limitations: physical phone/PC connections are not yet field-tested; WebRTC may be blocked by browser/local network restrictions. No auto-discovery, Wi-Fi Direct, browser-to-browser Bluetooth, automatic background mesh, Android native interoperability, group chat or voice/video in this prototype. Those need later work and testing. No messages or files saved to a server; chat and files are held in memory, nickname/theme in localStorage, offline application assets in the PWA cache. Pairing code contains local connection metadata; exchange only with your intended peer.
+Limitations: one-to-one browser sessions only; no browser Bluetooth/Wi-Fi Direct, native Android interoperability, browser group calls or guaranteed background execution. Real two-device offline connection and media quality need field testing. Some hotspots block peer traffic and some browsers disable WebRTC without a network connection.
 
 ## Developer checks
-Run `node tests/protocol.test.cjs` from the repository root (Node 22+). The QR libraries are vendored with license notices. Actual radio and device connectivity requires separate testing. See the Android build guide in `android/README.md`.
-
-The 0.2 browser test suite checks candidate fallback, eight-character verification, diagnostic privacy, answer-window behavior, and existing text/file logic. The optional real WebRTC check in `tests/webrtc-loopback.test.cjs` needs `npm install --no-save @roamhq/wrtc@0.10.0`; the restricted build computer supplied no ICE candidates, so this transport check is not a pass. Test it on a network-enabled machine and on two real phones.
+Run `node tests/web-v03-protocol.test.cjs` (Node 22+). The suite tests code exchange, local host filtering, numeric verification, simulated bidirectional message/file transfer, call consent/decline, mute/hold, video toggle and stream cleanup. Tests use simulated channels and tracks, not physical radio or live media; an actual two-device test is still required. See the Android build guide in `android/README.md`.

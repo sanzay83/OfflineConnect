@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#087e75"><meta name="description" content="Offline Connect — private local Wi-Fi chat and calls. No server, no account, no internet required after loading."><title>Offline Connect</title><style>:root{color-scheme:light;--bg:#f2f6f7;--panel:#fff;--text:#142e36;--sub:#526d75;--line:#dce6e8;--accent:#087e75;--tint:#e1f4ef;--danger:#9b3432;--shadow:0 10px 30px #16313a09}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10191f;--panel:#18282f;--text:#edf5f5;--sub:#aec4ca;--line:#344b52;--tint:#194c46;--accent:#087e75;--danger:#e9928f;--shadow:none}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px clamp(18px,6vw,76px);border-bottom:1px solid var(--line);background:var(--panel)}.brand{display:flex;align-items:center;gap:13px}.logo{background:#087e75;color:white;border-radius:14px;width:48px;height:48px;display:grid;place-items:center}.brand h1{font-size:21px;line-height:1.2;margin:0;letter-spacing:-.04em}.brand p{font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--sub);margin:5px 0 0}main{max-width:1180px;padding:30px 20px;margin:auto}.intro{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px}.intro h2{font-size:clamp(26px,4vw,40px);margin:0 0 5px;line-height:1.15;letter-spacing:-.05em}.intro p{max-width:675px;color:var(--sub);margin:0}.badge,.chip{border:1px solid var(--line);padding:6px 11px;border-radius:30px;white-space:nowrap;font-size:13px;font-weight:650;color:var(--sub);background:var(--panel)}.status{display:flex;align-items:center;gap:12px;background:var(--tint);padding:14px 18px;border-radius:14px;margin-bottom:18px}.statusdot{width:12px;height:12px;border-radius:50%;background:#8b9f9f;flex:none}.statusdot.active{background:#18a984}.statusdot.error{background:#c94c45}.status strong{font-size:16px}.status #statusDetail{font-size:14px;color:var(--sub)}.status #disconnect{margin-left:auto}.layout{display:grid;grid-template-columns:minmax(290px, .85fr) minmax(0,1.35fr);gap:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:20px;min-width:0}.card h2{margin:0 0 14px;font-size:21px;letter-spacing:-.03em}.card h3{margin:10px 0 4px;font-size:18px}.card p{color:var(--sub);margin:8px 0 13px}.card .small,.note,.footer{font-size:13px;line-height:1.45}.note{border-top:1px solid var(--line);padding-top:13px;margin-top:18px!important}.form{margin-bottom:14px}label{display:block;color:var(--sub);font-weight:600;font-size:14px;margin:4px 0 6px}input,textarea{font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}textarea{resize:vertical;font-family:ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}button{font:inherit;font-size:14px;font-weight:650;padding:11px 14px;min-height:44px;border:1px solid transparent;border-radius:10px;background:var(--accent);color:white;cursor:pointer;line-height:1.25;transition:background .15s;white-space:normal}button:disabled{opacity:.45;cursor:not-allowed}button:not(:disabled):hover{filter:brightness(.94)}button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #25b6a5;outline-offset:2px}.secondary,.quiet{background:var(--panel);color:var(--text);border-color:var(--line)}.danger{background:transparent;color:var(--danger);border:1px solid var(--line)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.actions button{flex:1;min-width:90px}.step span{font-size:12px;color:var(--sub);font-weight:750;letter-spacing:.08em;text-transform:uppercase}.qr{display:grid;place-items:center;background:white;padding:10px;border-radius:12px;max-width:280px;width:100%;margin:14px auto}.qr svg{display:block;width:100%;height:auto;max-width:260px}#camera{width:100%;max-height:260px;background:#000;border-radius:12px}#cameraPanel{margin:10px 0}.verify{background:var(--tint);padding:15px;border-radius:14px;margin-top:15px}.fingerprint{font-size:clamp(18px,3vw,22px);font-weight:800;letter-spacing:.07em;text-align:center;font-family:ui-monospace,monospace;overflow-wrap:anywhere;padding:10px 0}.chat{display:flex;flex-direction:column;min-height:470px}.chathead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:15px;gap:6px}.chathead h2{margin:0}.chathead p{margin:3px 0;font-size:14px}.messages{flex:1;min-height:280px;max-height:560px;overflow-y:auto;padding:15px 3px;display:flex;flex-direction:column;gap:10px}.empty{text-align:center;margin:auto;color:var(--sub);max-width:250px}.empty-icon{font-size:38px;color:#087e75}.empty p{font-size:14px}.bubble{padding:9px 12px;border:1px solid var(--line);background:var(--bg);border-radius:13px 13px 13px 3px;max-width:88%;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}.bubble.mine{align-self:flex-end;background:var(--tint);border-radius:13px 13px 3px 13px}.bubble .meta{font-size:12px;color:var(--sub);font-weight:650;margin-bottom:4px}.bubble a{color:var(--text);text-decoration:underline}.composer{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:14px}.composer form{display:flex;gap:8px;flex:1;min-width:0}.composer #attach{flex:none}.composer input{flex:1}.footer{color:var(--sub);text-align:center;margin-top:10px}.filePanel{padding:12px;background:var(--tint);border-radius:10px;overflow-wrap:anywhere}.help{margin-top:18px}.help summary{cursor:pointer;font-weight:700}.help li{margin:8px 0}.help p{font-size:14px}footer{color:var(--sub);text-align:center;font-size:13px;padding:15px 20px 30px}[hidden]{display:none!important}@media(max-width:720px){header{padding:13px 15px}.intro{display:block}.badge{display:inline-block;margin-top:10px}.layout{grid-template-columns:1fr}main{padding:19px 12px}.card{padding:16px}.chat{min-height:400px}.messages{min-height:200px;max-height:50vh}.status{padding:12px}.brand h1{font-size:19px}.composer{gap:5px}.composer button{padding:10px}.composer form{gap:5px}}@media(max-width:360px){.actions{display:block}.actions button{display:block;width:100%;margin:6px 0}.brand p{font-size:10px}.logo{width:40px;height:40px}}
+
+.network-help{margin:10px 0 15px;border:1px solid var(--line);border-radius:10px;padding:10px}.network-help summary,.pairing details summary{cursor:pointer;font-weight:650;color:var(--sub);font-size:14px}.network-help #reportText{margin-top:8px}.qr{max-width:320px}.qr svg{max-width:300px}.fingerprint{font-size:clamp(24px,5vw,32px);letter-spacing:.12em}.fingerprint.small{font-size:14px;letter-spacing:.04em}#outBlock details{margin-top:12px}
+
+/* Offline Connect 0.3 — native-inspired responsive appearances. */
+:root{--accent:#5169d6;--bg:#f0f2fa;--panel:#fff;--text:#18223b;--sub:#58647f;--line:#dfe4f0;--tint:#dce4ff;--radius:24px;--grad:linear-gradient(150deg,#e6ebff,#f4f1fc);--shadow:0 14px 44px #2434500c}
+:root[data-theme=dark]{--accent:#a4b3ff;--bg:#10131d;--panel:#1c2130;--text:#f1f2ff;--sub:#b5bdd5;--line:#323b52;--tint:#303e70;--grad:linear-gradient(150deg,#212e50,#151925)}
+:root[data-palette=neon]{--accent:#702bd6;--bg:#f5f0ff;--panel:#fff;--text:#21123e;--sub:#64557b;--line:#ded2f1;--tint:#e5d7fe;--grad:linear-gradient(140deg,#e6d6ff,#e4fcf9)}
+:root[data-palette=neon][data-theme=dark]{--accent:#bd8cff;--bg:#0e0c19;--panel:#1c1831;--text:#faf3ff;--sub:#c4b6de;--line:#39304d;--tint:#44306b;--grad:linear-gradient(140deg,#2c1850,#133b42)}
+:root[data-palette=glass]{--accent:#4870b4;--bg:#eef4fb;--panel:#fff;--text:#213650;--sub:#54708c;--line:#d5e3f3;--tint:#deedfd;--grad:linear-gradient(145deg,#e0eeff,#f6e5f8)}
+:root[data-palette=glass][data-theme=dark]{--accent:#99c6ff;--bg:#111a29;--panel:#1c2b3e;--text:#edf6ff;--sub:#b1c7dd;--line:#3a4d65;--tint:#29465f;--grad:linear-gradient(145deg,#244561,#352a50)}
+:root[data-palette=ocean]{--accent:#087e75;--bg:#edf8f7;--panel:#fff;--text:#163d3e;--sub:#4d6f72;--line:#cee5e4;--tint:#d5f4ed;--grad:linear-gradient(145deg,#d3f5e8,#dcefff);--radius:18px}
+:root[data-palette=ocean][data-theme=dark]{--accent:#68d8c2;--bg:#0e1c20;--panel:#192f34;--text:#eafffa;--sub:#b3d0cf;--line:#315155;--tint:#1e514d;--grad:linear-gradient(145deg,#16473e,#1b334d)}
+:root[data-palette=sunset]{--accent:#a64c31;--bg:#fff4ed;--panel:#fffdfa;--text:#472b27;--sub:#88675e;--line:#f0dcd1;--tint:#ffdfce;--grad:linear-gradient(145deg,#ffe2cb,#fce4f0)}
+:root[data-palette=sunset][data-theme=dark]{--accent:#ffb18b;--bg:#291c1c;--panel:#382929;--text:#fff1e9;--sub:#dab9ae;--line:#5a4140;--tint:#684235;--grad:linear-gradient(145deg,#653a2c,#4c2b49)}
+:root[data-palette=slate]{--accent:#40566d;--bg:#eff2f5;--panel:#fff;--text:#1c2939;--sub:#54677b;--line:#d4dde6;--tint:#dbe6f1;--grad:linear-gradient(145deg,#dce6f2,#edf2f7);--radius:14px}
+:root[data-palette=slate][data-theme=dark]{--accent:#a7bed8;--bg:#131923;--panel:#222b38;--text:#f0f4f9;--sub:#b8c6d7;--line:#3b495d;--tint:#33455d;--grad:linear-gradient(145deg,#293b54,#1a2534)}
+body{background:var(--bg)}header{position:relative;padding:16px clamp(16px,4vw,54px)}.logo{background:var(--accent)}.brand p{letter-spacing:.08em}.theme-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.theme-label{font-size:12px}.theme-tools select{font:inherit;font-size:13px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px;max-width:150px}.card{border-radius:var(--radius);box-shadow:var(--shadow)}.intro{padding:8px 0 12px}.android-download{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px;background:var(--grad);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:18px}.android-download h2{font-size:20px;letter-spacing:-.035em;margin:5px 0}.android-download p{font-size:13px;color:var(--sub);margin:0;max-width:740px}.android-kicker{font-weight:800;font-size:11px;color:var(--sub);letter-spacing:.11em}.apk-button{display:block;padding:12px 16px;min-width:195px;text-align:center;text-decoration:none;color:#fff;background:#087e75;border-radius:14px;font-size:14px;font-weight:750}.apk-button span{display:block;font-size:11px;font-weight:400}.code-card{border:1px solid var(--line);padding:12px;border-radius:14px;margin:10px 0}.code-card textarea{font-size:12px}.icon{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:10px;border-radius:50%;min-height:44px}.icon svg{width:22px;height:22px}.peer-info,.chat-actions{display:flex;align-items:center;gap:9px;min-width:0}.peer-info>div:last-child{min-width:0}.peer-info h2,.peer-info p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.chathead{gap:12px}.avatar{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--text);font-weight:800;font-size:16px;flex:none;letter-spacing:.04em}.composer{align-items:center}.composer form{align-items:center}.composer input{border-radius:30px;padding:13px 16px}.composer .icon{border-radius:50%}.bubble{border:0;border-radius:20px 20px 20px 6px;padding:10px 15px;color:var(--text);box-shadow:0 2px 5px #00000005}.bubble.mine{background:var(--tint);border-radius:20px 20px 6px 20px}.bubble .meta{font-size:11px}.messages{background:var(--panel);padding:20px 6px}.empty-icon{color:var(--accent)}
+[data-theme=dark] button:not(.quiet):not(.secondary):not(.danger):not(.hangup):not(.answer){color:#151b28}.danger{color:var(--danger)}
+body.connected .intro,body.connected .android-download,body.connected .status,body.connected .pairing,body.connected .help,body.connected>footer{display:none}
+body.connected{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.connected main{max-width:1000px;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 16px  max(14px,env(safe-area-inset-bottom))}
+body.connected .layout{min-height:0;display:flex;flex:1}
+body.connected .chat{width:100%;flex:1;min-height:0;overflow:hidden}
+body.connected .messages{min-height:0;max-height:none;flex:1}
+body.connected .chathead{flex:none}
+.call-panel{flex:1;min-height:0;overflow:auto;background:var(--grad);padding:20px;border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;position:relative;gap:12px;margin-top:12px}
+.call-top{display:flex;justify-content:space-between;align-items:center;width:100%}.call-person{display:flex;flex-direction:column;align-items:center;text-align:center;margin:auto 0 5px;gap:5px}.call-person h2{font-size:clamp(22px,4vw,32px);margin:0}.call-person p{margin:0}.call-avatar{width:96px;height:96px;font-size:32px;box-shadow:0 0 0 10px var(--panel),0 0 0 16px var(--tint);margin:18px 0}.call-controls{display:flex;justify-content:center;flex-wrap:wrap;gap:16px;margin:auto 0 5px}.call-controls .icon{width:60px;height:60px}.call-controls .icon svg{width:25px;height:25px}.answer{background:#16874b;color:white}.hangup{background:#ce3d46;color:white}.icon.selected{background:var(--accent);color:white}.call-note{margin:0!important;text-align:center;max-width:350px}.in-call .messages,.in-call .composer,.in-call .footer,.in-call .filePanel{display:none!important}.video-stage{position:relative;width:min(100%,600px);aspect-ratio:16/9;background:#141823;border-radius:18px;overflow:hidden;flex:none}.video-stage #remoteVideo{width:100%;height:100%;object-fit:contain}.video-stage #localVideo{position:absolute;right:10px;bottom:10px;width:28%;height:auto;border:2px solid #fff7;border-radius:12px;object-fit:cover;transform:scaleX(-1)}#callTimer{font-variant-numeric:tabular-nums;font-weight:750;color:var(--text)}
+@media(max-width:720px){header{padding:10px 12px}.theme-label{display:none}.theme-tools{gap:4px}.theme-tools select{max-width:120px;padding:9px 5px}.brand h1{font-size:17px}.brand p{font-size:10px}.logo{width:38px;height:38px}.android-download{flex-direction:column;align-items:stretch;padding:16px}body.connected main{padding:0}.connected .chat{border-radius:0;border:0;padding:12px}.chathead .chip{display:none}.chat-actions{gap:4px}.chathead h2{font-size:17px}.chathead p{font-size:12px}.avatar{width:40px;height:40px}.icon{width:40px;height:40px;min-height:40px;padding:9px}.call-avatar{width:82px;height:82px}.call-panel{padding:12px}.call-controls{gap:10px}.call-controls .icon{width:52px;height:52px}.video-stage{aspect-ratio:4/3}.call-person{margin:5px 0}.peer-info{flex:1}.chat-actions{flex:none}.theme-tools button{padding:8px;min-height:40px}.brand{gap:8px}.footer{font-size:11px}}
+@media(max-width:380px){.brand p{display:none}.theme-tools select{max-width:98px}.theme-tools .quiet{font-size:12px}.chat-actions .icon{width:36px;height:36px;min-height:36px}.peer-info{gap:6px}.chathead{gap:4px}.chathead h2{font-size:15px}.chathead p{font-size:11px}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 64 64" width="32" height="32"><path d="M10 17Q10 10 20 10H44Q54 10 54 20V40Q54 49 44 49H31L20 59V49Q10 48 10 39Z" fill="white"/><path d="M20 29Q32 17 44 29M25 35Q32 27 39 35M30 41Q32 38 34 41" fill="none" stroke="#087e75" stroke-linecap="round" stroke-width="3.5"/></svg></div><div><h1>Offline Connect</h1><p>LOCAL NETWORK · WEB 0.3</p></div></div><div class="theme-tools"><label class="theme-label" for="palette">Appearance</label><select id="palette" aria-label="Choose appearance"><option value="material">Material You</option><option value="neon">Neon Pulse</option><option value="glass">Liquid Glass</option><option value="ocean">Ocean Minimal</option><option value="sunset">Sunset Soft</option><option value="slate">Slate Pro</option></select><button id="theme" class="quiet" aria-label="Toggle light or dark mode">Dark</button></div></header>
+<main>
+<div class="intro"><div><h2>Connect without internet.</h2><p>Join the same phone hotspot or Wi-Fi network. Exchange the offer and answer as codes or files, then compare 8 digits. Chat, send files, and make voice or video calls. No chat server is involved.</p></div><div class="badge"><span id="cacheStatus">Browser companion</span></div></div>
+<section class="android-download" aria-labelledby="android-download-heading"><div><span class="android-kicker">ANDROID APP · v0.10.0</span><h2 id="android-download-heading">Tap nearby. Accept. Enter 8 digits.</h2><p>Incoming call answer/decline screen, ongoing connection notification, background calls, and six selectable light/dark themes. Offline text and voice over Wi-Fi Direct or Bluetooth, proximity protection, and group voice over either radio (up to four; Wi-Fi Direct beta). Install v0.10 on all phones. Group voice is host-mediated. Android 8.0 or newer; development build.</p></div><a class="apk-button" href="https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.10.0.apk" download="Offline-Connect-0.10.0.apk">Download Android APK <span>4.3 MB · Signed installer</span></a></section>
+<section class="status" aria-live="polite"><div class="statusdot" id="statusDot"></div><div><strong id="status">Ready to pair</strong><div id="statusDetail">Both devices must open Offline Connect.</div></div><button class="quiet" id="disconnect" hidden>Disconnect</button></section>
+<div class="layout">
+<section class="card pairing" id="pairing">
+<h2>Pair a device</h2><div class="form"><label for="nickname">Your nickname</label><input id="nickname" maxlength="40" value="My device" autocomplete="off"></div>
+<details class="network-help"><summary>Connection troubleshooting (optional)</summary><label for="localIP">This device’s private Wi-Fi IPv4 address</label><input id="localIP" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 192.168.43.2" maxlength="15"><p class="small">Leave blank normally. If hotspot pairing fails because the browser masks local addresses, enter your own device’s private IPv4 address from its Wi-Fi/network settings before pairing, not the other device’s. If this device hosts the hotspot, its address is normally shown as the gateway on the connected device; only use it if confirmed. It is included only in the connection code shared with your chosen peer; no server receives it. Some devices still block peer connections.</p><button id="report" class="secondary">Copy connection report</button><textarea id="reportText" rows="6" readonly hidden aria-label="Connection report"></textarea></details><div id="roles"><p>On device A, create a connection. On device B, join and paste or open A’s offer. Return B’s answer to A.</p><div class="actions"><button id="create">Create connection</button><button id="join" class="secondary">Join connection</button></div></div>
+<div id="exchange" hidden><div class="step"><span id="stepLabel">Pairing code</span><h3 id="stepTitle"></h3><p id="stepHelp"></p></div>
+<div id="outBlock" hidden><div class="code-card"><p class="small">Share this full connection code only with your intended peer. You can also save and transfer the code file without internet.</p><label for="outCode">Copy full connection code</label><textarea id="outCode" readonly rows="3" spellcheck="false"></textarea><div class="actions"><button id="copy" class="secondary">Copy code</button><button id="saveCode" class="secondary">Save code</button></div></div></div>
+<div id="inBlock" hidden><p class="small">Paste the full connection code or open the saved code file.</p><label for="inCode" id="inLabel">Paste peer's code</label><textarea id="inCode" maxlength="65536" rows="4" placeholder="Paste code here" spellcheck="false" autocomplete="off"></textarea><div class="actions"><button id="apply">Use code</button><button id="loadCode" class="secondary">Open code file</button></div><input id="codeFile" type="file" accept=".txt,text/plain" hidden></div>
+</div><div class="verify" id="verification" hidden><h3>Verify in person</h3><p>Compare all 8 digits on both screens in person. The full comparison code offers stronger verification. Reject any mismatch or unexpected connection.</p><div class="fingerprint" id="fingerprint"></div><details><summary>Full comparison code (extra verification)</summary><div id="fullFingerprint" class="small fingerprint"></div></details><div class="actions"><button id="accept">Codes match</button><button id="reject" class="danger">Reject</button></div></div>
+<div id="paired" hidden><h3>Connected</h3><p id="peerLabel">Verified peer</p><p class="small">Encrypted browser-to-browser session. Keep this tab open.</p></div>
+<p class="note">If local networking is blocked by browser settings or hotspot isolation, pairing may fail. Try another local network. This is a development build, not a safety-critical or independently audited messenger.</p>
+</section>
+<section class="card chat" id="chat">
+<div class="chathead"><div class="peer-info"><div class="avatar" id="avatar" aria-hidden="true">OC</div><div><h2 id="chatTitle">Conversation</h2><p id="chatSubtitle">Waiting for verified connection</p></div></div><div class="chat-actions"><span class="chip" id="connectionType">Offline</span><button id="voiceCall" class="icon quiet" aria-label="Voice call" title="Voice call" hidden></button><button id="videoCall" class="icon quiet" aria-label="Video call" title="Video call" hidden></button><button id="returnCall" class="icon quiet" aria-label="Return to call" title="Return to call" hidden></button><button id="chatDisconnect" class="icon quiet" aria-label="Disconnect" title="Disconnect" hidden></button></div></div>
+<section id="callPanel" class="call-panel" aria-label="Call screen" hidden><div class="call-top"><span class="chip">LOCAL · PRIVATE</span><button id="callChat" class="icon quiet" aria-label="Return to chat" title="Chat"></button></div><div class="call-person"><div id="callAvatar" class="avatar call-avatar" aria-hidden="true">OC</div><h2 id="callName"></h2><p id="callStatus" role="status"></p><span id="callTimer" hidden>00:00</span></div><div id="videoStage" class="video-stage" hidden><video id="remoteVideo" autoplay playsinline muted></video><video id="localVideo" autoplay playsinline muted></video></div><audio id="remoteAudio" autoplay></audio><button id="playAudio" class="secondary" hidden>Enable call audio</button><div id="incomingControls" class="call-controls" hidden><button id="answerCall" class="icon answer" aria-label="Answer call" title="Answer call"></button><button id="declineCall" class="icon hangup" aria-label="Decline call" title="Decline call"></button></div><div id="activeControls" class="call-controls" hidden><button id="muteCall" class="icon quiet" aria-label="Mute microphone" title="Mute microphone"></button><button id="holdCall" class="icon quiet" aria-label="Hold call" title="Hold call"></button><button id="cameraCall" class="icon quiet" aria-label="Turn camera off" title="Turn camera off" hidden></button><button id="endCall" class="icon hangup" aria-label="End call" title="End call"></button></div><p class="small call-note">Keep this tab open. Your browser may suspend calls when you lock the screen or switch apps.</p></section>
+<div id="messages" class="messages" role="log" aria-live="polite"><div class="empty"><div class="empty-icon">◎</div><strong>No messages yet</strong><p>Pair with someone on your local network to start chatting.</p></div></div>
+<div id="filePanel" class="filePanel" hidden><div id="filePrompt"></div><div class="actions"><button id="fileAccept">Accept file</button><button id="fileDecline" class="secondary">Decline</button></div></div>
+<div class="composer"><button id="attach" class="secondary" disabled aria-label="Attach file"></button><form id="compose"><input id="message" aria-label="Message" placeholder="Write a message…" maxlength="4000" disabled autocomplete="off"><button id="send" aria-label="Send message" title="Send message" disabled></button></form><input type="file" id="fileInput" hidden></div>
+<div class="footer">Encrypted local session · Files up to 10 MB · No saved history</div>
+</section>
+</div>
+<details class="card help"><summary>How it works & troubleshooting</summary><ol><li>Open the web app before losing internet, or use the <a href="https://sanzay83.github.io/OfflineConnect/Offline-Connect-Web-0.3.html" download>downloadable standalone HTML</a> on both devices.</li><li>Join the same router or hotspot. Turn off mobile data if you want to confirm offline operation.</li><li>Device A selects Create connection; Device B selects Join connection and pastes or opens A’s code.</li><li>Device B returns its answer code. Device A scans/pastes it. Both compare the 8-digit verification code and accept. A short code alone cannot discover a browser peer; the offer and answer contain required connection data.</li><li>Keep both tabs open. Send text, accept a requested file, or start a voice or video call. Both devices must use web 0.3 for calling. If connection fails, reconnect on the same Wi-Fi network; some hotspots block peer traffic or local address discovery. Try the optional manual local IPv4 fallback if you know the device’s own private address. Use Copy connection report to share the failure stage without exposing the pairing code.</li></ol><p>The browser app cannot activate Bluetooth or Wi-Fi Direct, discover arbitrary nearby browser devices or guarantee calls remain active in the background. It does not yet interoperate with the Android RFCOMM/Wi-Fi Direct protocol. No STUN/TURN servers are configured. Both peers must use web 0.3; older pairing codes are not accepted.</p></details>
+</main><footer>Offline Connect · Open-source prototype · Local session data only</footer>
+<script>(() => {
+'use strict';
+const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDecoder(), MAX_FILE=10*1024*1024, CHUNK=16384, MAX_CODE=65536, OFFER_WAIT_MS=180000, CONNECT_WAIT_MS=90000, GATHER_WAIT_MS=15000;
+const visible=(id,yes)=>$(id).hidden=!yes;
+let pc=null, dc=null, generation=0, role='', offer=null, answer=null, localVerified=false, peerVerified=false, peerName='Peer', localName='My device', fingerprint='', currentOutput='', incoming=null, outgoing=null, connectionTimer=null, objectURLs=[], messageChain=Promise.resolve(), ready=false, lastReport='', localIPv4='', phase='idle';
+function getPref(key,fallback){try{return localStorage.getItem('oc-web-'+key)||fallback}catch{return fallback}}
+function setPref(key,value){try{localStorage.setItem('oc-web-'+key,value)}catch{}}
+let dark=getPref('theme',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')==='dark';
+const palettes=['material','neon','glass','ocean','sunset','slate'];
+let palette=getPref('palette','material');if(!palettes.includes(palette))palette='material';
+$('palette').value=palette;
+$('palette').onchange=()=>{palette=$('palette').value;if(!palettes.includes(palette))palette='material';setPref('palette',palette);theme()};
+function theme(){document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.palette=palette;$('theme').textContent=dark?'Light':'Dark'}
+$('theme').onclick=()=>{dark=!dark;setPref('theme',dark?'dark':'light');theme()};theme();
+$('nickname').value=getPref('nickname','My device');
+$('nickname').onchange=()=>setPref('nickname',$('nickname').value.trim().slice(0,40)||'My device');
+function status(main,detail='',kind=''){$('status').textContent=main;if(ready){$('chatSubtitle').textContent=kind==='error'?main+' · '+detail:main==='Verified connection'?'● Connected · Local Wi-Fi':main+' · '+detail;$('chatSubtitle').title=detail;}$('statusDetail').textContent=detail;$('statusDot').className='statusdot'+(kind?' '+kind:'')}
+function error(message){status('Connection issue',message,'error')}
+function friendly(e){const msg=e instanceof Error?e.message:String(e);return /network is down/i.test(msg)?'This browser does not allow WebRTC while the network is down. Connect both devices to the same Wi-Fi or hotspot, keep Wi-Fi enabled, and try Chrome or Edge.':msg}
+function candidateSummary(sdp){const out={udp:0,tcp:0,mdns:0,ip:0};for(const line of (sdp||'').split(/\r?\n/)){if(!line.startsWith('a=candidate:'))continue;const a=line.trim().split(/\s+/);if(a[2]==='udp')out.udp++;if(a[2]==='tcp')out.tcp++;if(/\.local\.?$/i.test(a[4]||''))out.mdns++;else out.ip++;}return out}
+function reportReason(reason){const r=String(reason).toLowerCase();if(!r)return 'none';if(r.includes('candidate'))return 'local candidate issue';if(r.includes('timed out')||r.includes('could not open'))return 'local connection timeout';if(r.includes('failed')||r.includes('interrupted'))return 'connection failure';if(r.includes('code')||r.includes('description'))return 'pairing code issue';if(r.includes('permission')||r.includes('browser'))return 'browser or permission issue';return 'other status'}
+function connectionReport(reason=''){return JSON.stringify({version:'0.3.0',phase,role:role||'none',iceGathering:pc?.iceGatheringState||'none',iceConnection:pc?.iceConnectionState||'none',connection:pc?.connectionState||'none',local: candidateSummary((role==='create'?offer:answer)?.sdp||pc?.localDescription?.sdp),remote:candidateSummary((role==='create'?answer:offer)?.sdp),manualLocalAddress:!!localIPv4,channel:dc?.readyState||'none',reason:reportReason(reason)},null,2)}
+function newFatal(message){lastReport=connectionReport(message);reset(false);error(message)}
+function base64(bytes){let text='';for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(text).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
+function unbase64(s){if(!/^[a-zA-Z0-9_-]+$/.test(s))throw Error('Invalid code characters');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}
+async function transform(bytes,klass,max){const stream=new Blob([bytes]).stream().pipeThrough(new klass('deflate'));const reader=stream.getReader(),parts=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();throw Error('Pairing code is too large')}parts.push(value)}}finally{reader.releaseLock()}const out=new Uint8Array(size);let p=0;for(const part of parts){out.set(part,p);p+=part.length}return out}
+async function makeCode(obj){const raw=enc.encode(JSON.stringify(obj));if(raw.length>MAX_CODE)throw Error('Pairing description too large');if(typeof CompressionStream!=='undefined'){try{const packed=await transform(raw,CompressionStream,MAX_CODE);if(packed.length<raw.length)return 'OC1Z.'+base64(packed)}catch{}}return 'OC1.'+base64(raw)}
+function isLocalAddress(a){
+ if(/^[a-z0-9][a-z0-9-]{0,110}\.local\.?$/i.test(a))return true;
+ if(a.includes(':'))return /^::1$|^fe[89ab][0-9a-f]:|^f[cd][0-9a-f]{2}:/i.test(a);
+ const q=a.split('.');if(q.length!==4||q.some(x=>!/^[0-9]{1,3}$/.test(x)||Number(x)>255))return false;
+ const [x,y]=q.map(Number);return x===10||x===127||x===192&&y===168||x===172&&y>=16&&y<=31||x===169&&y===254;
+}
+function trimLocalCandidates(sdp){
+ let hosts=0,total=0;
+ const s=sdp.split(/\r?\n/).filter(line=>{
+  if(!line.startsWith('a=candidate:'))return true;
+  total++;const p=line.trim().split(/\s+/);const ok=p.length>=8&&p[6]==='typ'&&p[7]==='host'&&isLocalAddress(p[4]);
+  if(ok)hosts++;return ok;
+ }).join('\r\n');
+ if(hosts===0)throw Error(total===0?'The browser supplied no WebRTC network candidates. Check local-network permissions, Wi-Fi/hotspot and browser settings.':'No permitted private/local WebRTC candidates. Try a private Wi-Fi hotspot or network.');
+ return s;
+}
+function validatedIPv4(raw){
+ const value=raw.trim();
+ if(!value)return '';
+ if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(value)||!isLocalAddress(value)||value.startsWith('127.'))throw Error('Enter this device’s private Wi-Fi IPv4 address, such as 192.168.x.x. No public or loopback address.');
+ return value.split('.').map(Number).join('.');
+}
+function addManualCandidates(sdp,address){
+ if(!address)return sdp;
+ const addr=validatedIPv4(address),sections=sdp.split(/(?=^m=)/m);
+ return sections.map(section=>{
+ const lines=section.split(/\r?\n/),extra=[],seen=new Set();
+ for(const line of lines){if(!line.startsWith('a=candidate:'))continue;const p=line.trim().split(/\s+/);if(p.length<8||p[6]!=='typ'||p[7]!=='host'||!/\.local\.?$/i.test(p[4]))continue;
+ const key=[p[1],p[2],p[5],p.includes('tcptype')?p[p.indexOf('tcptype')+1]:''].join(':');if(seen.has(key)||extra.length>=12)continue;seen.add(key);
+ const clone=p.slice();clone[0]='a=candidate:oc'+extra.length;clone[4]=addr;extra.push(clone.join(' '));}
+ if(extra.length){let at=lines.indexOf('a=end-of-candidates');if(at<0)at=lines.at(-1)===''?lines.length-1:lines.length;lines.splice(at,0,...extra)}
+ return lines.join('\r\n');
+ }).join('');
+}
+function checkSDP(sdp){
+ const lines=sdp.split(/\r?\n/);
+ if(!lines.some(l=>l.startsWith('a=fingerprint:sha-256 '))||!lines.some(l=>l.startsWith('m=application ')))throw Error('Not an Offline Connect WebRTC description');
+ let count=0;
+ for(const l of lines){if(l.startsWith('a=candidate:')){const p=l.trim().split(/\s+/);if(p.length<8||p[6]!=='typ'||p[7]!=='host'||!isLocalAddress(p[4]))throw Error('Only local host candidates are permitted');count++}}
+ if(!count)throw Error('The other device has no usable local connection candidates');
+ return true;
+}
+async function parseCode(value,expected){
+ const s=value.trim().replace(/\s+/g,'');if(!s||s.length>MAX_CODE)throw Error('Invalid or missing pairing code');
+ let bytes;if(s.startsWith('OC1Z.')){if(typeof DecompressionStream==='undefined')throw Error('This browser cannot read compressed pairing codes');bytes=await transform(unbase64(s.slice(5)),DecompressionStream,MAX_CODE)}else if(s.startsWith('OC1.'))bytes=unbase64(s.slice(4));else throw Error('This is not an Offline Connect pairing code');
+ let o;try{o=JSON.parse(dec.decode(bytes))}catch{throw Error('The code could not be read')}
+ if(!o||o.v!==3||o.type!==expected||typeof o.sdp!=='string'||o.sdp.length>MAX_CODE||typeof o.id!=='string'||!/^[0-9a-f]{32}$/.test(o.id))throw Error('Wrong pairing code type or version. Open web 0.3 on both devices.');
+ checkSDP(o.sdp);return {v:3,type:o.type,id:o.id,sdp:o.sdp};
+}
+function hex(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')}
+function randomID(){return hex(crypto.getRandomValues(new Uint8Array(16)))}
+async function hash(bytes){return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))}
+async function makeFingerprint(){const digest=await hash(enc.encode(JSON.stringify([offer,answer])));return digest.slice(0,16).toUpperCase().match(/.{4}/g).join(' ')}
+function shortFingerprint(full){return String(Number(BigInt('0x'+full.replace(/\s/g,''))%100000000n)).padStart(8,'0')}
+function support(){if(!window.RTCPeerConnection)throw Error('This browser lacks WebRTC. Try current Chrome, Edge, Firefox or Safari.');if(!globalThis.crypto?.subtle)throw Error('Open the HTTPS app or a supported local file for secure verification.')}
+function current(g){if(g!==generation)throw Error('Connection was cancelled')}
+function clearMessages(){for(const url of objectURLs)URL.revokeObjectURL(url);objectURLs=[];$('messages').replaceChildren();const empty=document.createElement('div');empty.className='empty';empty.innerHTML='<div class="empty-icon">◎</div><strong>No messages yet</strong><p>Pair with someone on your local network to start chatting.</p>';$('messages').append(empty)}
+function reset(clear=true){
+ finishCall(false);peerCalls=false;generation++;phase='idle';localIPv4='';ready=false;localVerified=peerVerified=false;role='';offer=answer=null;fingerprint='';peerName='Peer';incoming=outgoing=null;messageChain=Promise.resolve();
+ if(connectionTimer)clearTimeout(connectionTimer);connectionTimer=null;
+ const oldDC=dc,oldPC=pc;dc=pc=null;try{if(oldDC)oldDC.close()}catch{}try{if(oldPC)oldPC.close()}catch{}
+ $('nickname').disabled=false;$('localIP').disabled=false;$('inCode').value='';$('outCode').value='';currentOutput='';$('accept').disabled=false;$('apply').disabled=false;
+ for(const id of ['exchange','outBlock','inBlock','verification','paired','filePanel','disconnect'])visible(id,false);visible('roles',true);
+ document.body.classList.remove('connected');$('avatar').textContent='OC';$('chatTitle').textContent='Conversation';for(const id of ['voiceCall','videoCall','returnCall','chatDisconnect'])visible(id,false);$('chatSubtitle').textContent='Waiting for verified connection';$('connectionType').textContent='Offline';$('message').disabled=$('send').disabled=$('attach').disabled=true;
+ if(clear)clearMessages();status('Ready to pair','Both devices must open Offline Connect.');
+}
+function begin(kind){support();const ip=validatedIPv4($('localIP').value);reset();lastReport='';localIPv4=ip;role=kind;phase='starting';$('localIP').disabled=true;localName=$('nickname').value.trim().slice(0,40)||'My device';$('nickname').value=localName;setPref('nickname',localName);$('nickname').disabled=true;visible('roles',false);visible('exchange',true);visible('disconnect',true);return generation}
+function createPeer(g){
+ pc=new RTCPeerConnection({iceServers:[],iceTransportPolicy:'all',bundlePolicy:'max-bundle'});
+ pc.onconnectionstatechange=()=>{
+  if(g!==generation||!pc)return;
+  if(pc.connectionState==='closed')newFatal('The direct local connection closed. Start a new pairing.');
+  else if(pc.connectionState==='failed'){lastReport=connectionReport('ICE connection failed');if(phase==='answer-ready'){status('Return answer promptly','The browser stopped trying before the creator connected. Return the answer code now; if it fails, start a fresh pairing.','error')}else newFatal('The local route failed. Make sure both devices are on the same hotspot. If the hotspot blocks masked local addresses, try the optional manual local IPv4 fallback.');}
+  else if(pc.connectionState==='disconnected'){status('Connection interrupted','Waiting for the local link to recover.','error')}
+  else if(pc.connectionState==='connected'&&ready)status('Verified connection','Direct local browser link.','active');
+ };
+ pc.onicecandidateerror=()=>{};
+ pc.ondatachannel=event=>{if(g!==generation)return;if(role!=='join'||dc||event.channel.label!=='offline-connect-v1'){event.channel.close();return}bindChannel(event.channel,g)};
+}
+function bindChannel(ch,g){
+ dc=ch;ch.binaryType='arraybuffer';ch.bufferedAmountLowThreshold=65536;
+ ch.onopen=()=>{if(g===generation)maybeVerify()};
+ ch.onmessage=e=>{if(g!==generation)return;messageChain=messageChain.then(()=>{current(g);return onData(e.data,g)}).catch(e=>{if(g===generation)newFatal(friendly(e))})};
+ ch.onerror=()=>{if(g===generation)newFatal('Local data channel failed.')};
+ ch.onclose=()=>{if(g===generation)newFatal('The other device disconnected. Pair again to reconnect.')};
+}
+async function gather(description,g){
+ const active=pc;
+ await active.setLocalDescription(description);current(g);
+ if(active.iceGatheringState!=='complete'){
+  await new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;active.removeEventListener('icegatheringstatechange',watch);clearTimeout(timer);resolve()};const watch=()=>{if(active.iceGatheringState==='complete')finish()};const timer=setTimeout(finish,GATHER_WAIT_MS);active.addEventListener('icegatheringstatechange',watch);watch()});
+ }
+ current(g);
+ const raw=active.localDescription;
+ return {type:raw.type,sdp:addManualCandidates(trimLocalCandidates(raw.sdp),localIPv4)};
+}
+function step(label,title,help,incomingLabel){$('stepLabel').textContent=label;$('stepTitle').textContent=title;$('stepHelp').textContent=help;if(incomingLabel)$('inLabel').textContent=incomingLabel}
+async function output(obj,g){const code=await makeCode(obj);current(g);currentOutput=code;$('outCode').value=code;visible('outBlock',true)}
+async function create(){
+ let g;try{g=begin('create');createPeer(g);bindChannel(pc.createDataChannel('offline-connect-v1',{ordered:true}),g);if(pc.addTransceiver){pc.addTransceiver('audio',{direction:'sendrecv'});pc.addTransceiver('video',{direction:'sendrecv'});}
+ phase='gathering-offer';step('Step 1 of 2','Creating your offer','Wait for local network discovery.');status('Finding local network','Generating a connection offer…');
+ const desc=await gather(await pc.createOffer(),g);offer={v:3,type:'offer',id:randomID(),sdp:desc.sdp};await output(offer,g);
+ phase='offer-ready';step('Step 1 of 2','Send this offer to device B','On device B, select Join connection and paste or open the offer. Device B will create an answer; paste or open it here.','Paste the answer from the other device');visible('inBlock',true);
+ status('Offer ready','Exchange the code with your intended peer. Keep both tabs open.');
+ }catch(e){if(g===undefined||g===generation)newFatal(friendly(e))}
+}
+async function join(){
+ try{begin('join');phase='waiting-offer';step('Step 1 of 2','Enter the offer','Paste or open the offer from the device that selected Create connection.','Offer code');visible('inBlock',true);status('Waiting for offer','Paste or open the other device’s code.')}
+ catch(e){newFatal(friendly(e))}
+}
+async function apply(){
+ const g=generation;$('apply').disabled=true;
+ try{
+  if(role==='join'&&!offer){
+   const input=await parseCode($('inCode').value,'offer');current(g);offer=input;createPeer(g);await pc.setRemoteDescription({type:offer.type,sdp:offer.sdp});current(g);for(const t of pc.getTransceivers?.()||[]){if(['audio','video'].includes(t.receiver.track.kind))t.direction='sendrecv'}
+   phase='gathering-answer';status('Preparing answer','Generating this device’s local candidates…');const desc=await gather(await pc.createAnswer(),g);
+   answer={v:3,type:'answer',id:offer.id,sdp:desc.sdp};await output(answer,g);fingerprint=await makeFingerprint();current(g);
+   visible('inBlock',false);phase='answer-ready';step('Step 2 of 2','Return this answer to device A','On device A, paste or open this answer. Do not close either tab.');status('Answer ready','Return the answer code to device A.');waitConnection(g,OFFER_WAIT_MS);maybeVerify();
+  }else if(role==='create'&&offer&&!answer){
+   const input=await parseCode($('inCode').value,'answer');current(g);if(input.id!==offer.id)throw Error('This answer belongs to a different offer');
+   answer=input;fingerprint=await makeFingerprint();current(g);await pc.setRemoteDescription({type:answer.type,sdp:answer.sdp});current(g);
+   visible('inBlock',false);visible('outBlock',false);phase='connecting';step('Step 2 of 2','Connecting','Waiting for the direct local link.');status('Connecting','Keep both devices on the same hotspot.');waitConnection(g,CONNECT_WAIT_MS);maybeVerify();
+  }else throw Error('Start a new connection first');
+ }catch(e){if(g!==generation)return;if(pc&&(pc.signalingState==='stable'||role==='join'&&offer)){newFatal(friendly(e))}else{error(friendly(e));if(role==='create')answer=null}}
+ finally{if(g===generation)$('apply').disabled=false}
+}
+function waitConnection(g,ms=CONNECT_WAIT_MS){if(connectionTimer)clearTimeout(connectionTimer);connectionTimer=setTimeout(()=>{if(g===generation&&!ready&&(!dc||dc.readyState!=='open')){const msg='Could not open a direct local link. Verify the same hotspot and local-network permissions. If it uses masked local addresses, try the optional manual IPv4 fallback or native Android.';lastReport=connectionReport(msg);if(phase==='answer-ready')status('Connection timed out',msg,'error');else newFatal(msg)}},ms)}
+function maybeVerify(){if(ready||!dc||dc.readyState!=='open'||!fingerprint)return;if(connectionTimer){clearTimeout(connectionTimer);connectionTimer=null}visible('exchange',false);visible('verification',true);$('fingerprint').textContent=shortFingerprint(fingerprint);$('fullFingerprint').textContent=fingerprint;phase='verifying';$('accept').disabled=localVerified;status('Verify your peer','Compare the 8-digit code in person.','active');if(localVerified&&peerVerified)markReady()}
+function sendJSON(obj){if(!dc||dc.readyState!=='open')throw Error('The connection is not open');dc.send(JSON.stringify(obj))}
+function accept(){if(!fingerprint||!dc||dc.readyState!=='open'||localVerified)return;localVerified=true;$('accept').disabled=true;try{sendJSON({t:'ready',name:localName,code:fingerprint,calls:mediaReady()});status('Verification accepted','Waiting for your peer to approve.','active');if(peerVerified)markReady()}catch(e){newFatal(friendly(e))}}
+function markReady(){if(ready||!localVerified||!peerVerified)return;ready=true;phase='ready';visible('verification',false);visible('paired',true);$('peerLabel').textContent='Verified: '+peerName;$('chatSubtitle').textContent='Chatting with '+peerName;$('connectionType').textContent='Local Wi-Fi';document.body.classList.add('connected');$('chatTitle').textContent=peerName;$('avatar').textContent=initials(peerName);visible('chatDisconnect',true);visible('voiceCall',peerCalls&&mediaReady());visible('videoCall',peerCalls&&mediaReady());$('message').disabled=$('send').disabled=$('attach').disabled=false;status('Verified connection','Local encrypted WebRTC channel.','active');if(!peerCalls||!mediaReady())bubble('System','Messaging is ready. Calls require web 0.3 on both devices and a browser with microphone/camera support.')}
+function normalizeName(name){return typeof name==='string'?(name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,40)||'Peer'):'Peer'}
+function bubble(who,value,own=false,download=null){
+ const list=$('messages');const empty=list.querySelector('.empty');if(empty)empty.remove();const box=document.createElement('div');box.className='bubble'+(own?' mine':'');const meta=document.createElement('div');meta.className='meta';meta.textContent=who+' · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});box.append(meta);
+ const body=document.createElement('div');body.textContent=value;box.append(body);
+ if(download){const a=document.createElement('a');a.href=download.url;a.download=download.name;a.textContent='Download file';box.append(a)}
+ list.append(box);while(list.children.length>200)list.firstElementChild.remove();list.scrollTop=list.scrollHeight;
+}
+async function onData(data,g){
+ if(data instanceof Blob)data=await data.arrayBuffer();current(g);
+ if(data instanceof ArrayBuffer){
+  if(!ready||!incoming||!incoming.accepted||data.byteLength<1||data.byteLength>CHUNK||incoming.received+data.byteLength>incoming.size)throw Error('Unexpected file data');
+  incoming.parts.push(data);incoming.received+=data.byteLength;$('filePrompt').textContent='Receiving '+incoming.name+' · '+Math.floor(100*incoming.received/Math.max(incoming.size,1))+'%';return;
+ }
+ if(typeof data!=='string'||enc.encode(data).length>12000)throw Error('Invalid peer message');
+ let m;try{m=JSON.parse(data)}catch{throw Error('Invalid peer message')};if(!m||typeof m.t!=='string')throw Error('Invalid peer message');
+ if(m.t==='ready'){
+  if(peerVerified||!fingerprint||m.code!==fingerprint)throw Error('Verification mismatch');
+  peerName=normalizeName(m.name);peerCalls=m.calls===true;peerVerified=true;if(localVerified)markReady();return;
+ }
+ if(!ready)throw Error('Peer sent unverified content');
+ if(m.t.startsWith('call-')){await callMessage(m);return;}
+ if(m.t==='text'){
+  if(typeof m.text!=='string'||!m.text||enc.encode(m.text).length>8192)throw Error('Invalid text message');bubble(peerName,m.text);return;
+ }
+ if(m.t==='file-offer'){
+  if(incoming||!validFileMeta(m)){sendJSON({t:'file-decline',id:typeof m.id==='string'?m.id.slice(0,32):''});return}
+  incoming={id:m.id,name:cleanFileName(m.name),size:m.size,sha:m.sha,parts:[],received:0,accepted:false};
+  $('filePrompt').textContent=peerName+' wants to send '+incoming.name+' ('+Math.round(incoming.size/1024)+' KB). Accept?';visible('filePanel',true);visible('fileAccept',true);visible('fileDecline',true);return;
+ }
+ if(m.t==='file-accept'&&outgoing&&m.id===outgoing.id&&!outgoing.started){outgoing.started=true;void transfer(outgoing,g);return}
+ if(m.t==='file-decline'&&outgoing&&m.id===outgoing.id){bubble('System','File declined by '+peerName);outgoing=null;$('attach').disabled=false;return}
+ if(m.t==='file-end'&&incoming&&incoming.accepted&&m.id===incoming.id){
+  const file=incoming;incoming=null;visible('filePanel',false);
+  if(file.received!==file.size)throw Error('Incomplete file');
+  const blob=new Blob(file.parts,{type:'application/octet-stream'});const digest=await hash(await blob.arrayBuffer());current(g);
+  if(digest!==file.sha)throw Error('File integrity check failed');
+  const url=URL.createObjectURL(blob);objectURLs.push(url);if(objectURLs.length>20)URL.revokeObjectURL(objectURLs.shift());
+  bubble(peerName,file.name+' · '+Math.round(file.size/1024)+' KB',false,{name:file.name,url});sendJSON({t:'file-received',id:file.id});return;
+ }
+ if(m.t==='file-received'&&outgoing&&m.id===outgoing.id&&outgoing.started){bubble('You','Delivered: '+outgoing.name,true);outgoing=null;$('attach').disabled=false;return}
+ throw Error('Unknown or out-of-order peer message');
+}
+function validFileMeta(m){return typeof m.id==='string'&&/^[0-9a-f]{32}$/.test(m.id)&&typeof m.name==='string'&&m.name.length>0&&m.name.length<=200&&Number.isSafeInteger(m.size)&&m.size>=0&&m.size<=MAX_FILE&&typeof m.sha==='string'&&/^[0-9a-f]{64}$/.test(m.sha)}
+function cleanFileName(name){return name.replace(/[\\/\u0000-\u001f\u007f]/g,'_').slice(0,200)||'received-file'}
+async function chooseFile(file){if(!ready||outgoing||!file)return;if(file.size>MAX_FILE){error('Files are limited to 10 MB in this prototype.');return}
+ const g=generation;$('attach').disabled=true;const item={id:randomID(),name:cleanFileName(file.name),size:file.size,file,started:false};outgoing=item;
+ try{item.sha=await hash(await file.arrayBuffer());current(g);sendJSON({t:'file-offer',id:item.id,name:item.name,size:item.size,sha:item.sha});bubble('You','Waiting for acceptance: '+item.name,true)}
+ catch(e){if(g===generation){outgoing=null;$('attach').disabled=false;error(friendly(e))}}
+}
+function allowFile(){if(!ready||!incoming||incoming.accepted)return;incoming.accepted=true;visible('fileAccept',false);visible('fileDecline',false);$('filePrompt').textContent='Receiving '+incoming.name;try{sendJSON({t:'file-accept',id:incoming.id})}catch(e){newFatal(friendly(e))}}
+function declineFile(){if(!incoming||incoming.accepted)return;try{sendJSON({t:'file-decline',id:incoming.id});incoming=null;visible('filePanel',false)}catch(e){newFatal(friendly(e))}}
+async function transfer(item,g){
+ try{for(let at=0;at<item.size;at+=CHUNK){current(g);if(!dc||dc.readyState!=='open'||outgoing!==item)throw Error('Transfer interrupted');while(dc.bufferedAmount>262144){await new Promise(r=>setTimeout(r,40));current(g);if(dc.readyState!=='open')throw Error('Transfer interrupted')}
+ const bytes=await item.file.slice(at,at+CHUNK).arrayBuffer();current(g);dc.send(bytes);}$('statusDetail').textContent='Waiting for file integrity confirmation.';sendJSON({t:'file-end',id:item.id})}catch(e){if(g===generation)newFatal(friendly(e))}
+}
+function sendText(e){e.preventDefault();if(!ready)return;const value=$('message').value.trim();if(!value)return;if(enc.encode(value).length>8192){error('Message too long.');return}try{sendJSON({t:'text',text:value});bubble('You',value,true);$('message').value=''}catch(e){newFatal(friendly(e))}}
+function downloadText(name,value){const url=URL.createObjectURL(new Blob([value],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+// Calls use the already verified, locally negotiated WebRTC media tracks.
+let peerCalls=false,call=null,callTick=null,ringTimer=null,mediaCleanup=Promise.resolve();
+const iconPaths={
+ phone:'<path d="M7 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2c-4-2-5-3-7-7l2-2-2-5Z"/>',
+ video:'<rect x="3" y="5" width="12" height="14" rx="3"/><path d="m15 10 6-4v12l-6-4"/>',
+ hangup:'<path d="M3 16v-4c5-5 13-5 18 0v4l-5 1-1-4H9l-1 4z"/>',
+ mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
+ pause:'<path d="M8 5v14m8-14v14"/>',
+ chat:'<path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/>',
+ disconnect:'<path d="m10 8 4 4-4 4m4-4H3M15 3h5v18h-5"/>',
+ attach:'<path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9"/>',
+ send:'<path d="m3 3 18 9-18 9 3-9-3-9Zm3 9h15"/>'
+};
+for(const [id,key] of Object.entries({voiceCall:'phone',videoCall:'video',returnCall:'phone',chatDisconnect:'disconnect',callChat:'chat',answerCall:'phone',declineCall:'hangup',endCall:'hangup',muteCall:'mic',holdCall:'pause',cameraCall:'video',attach:'attach',send:'send'})){
+ $(id).innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+iconPaths[key]+'</svg>';
+ $(id).classList.add('icon');
+}
+function initials(name){return [...name.trim()].slice(0,2).join('').toUpperCase()||'OC'}
+function mediaReady(){return !!(navigator.mediaDevices?.getUserMedia&&pc?.getTransceivers?.().some(t=>t.receiver.track.kind==='audio'&&t.currentDirection==='sendrecv')&&pc?.getTransceivers?.().some(t=>t.receiver.track.kind==='video'&&t.currentDirection==='sendrecv'))}
+function callUI(show=true){visible('callPanel',show);$('chat').classList.toggle('in-call',show);visible('returnCall',!!call&&!show)}
+function renderCall(){
+ if(!call){callUI(false);return}
+ const c=call,active=c.state==='active';
+ $('callName').textContent=peerName;$('callAvatar').textContent=initials(peerName);
+ $('callStatus').textContent=c.state==='incoming'?'Incoming '+c.kind+' call':c.state==='preparing'?'Preparing '+c.kind+' call…':c.state==='outgoing'?'Calling…':c.state==='answering'?'Connecting…':c.localHold?'On hold':c.remoteHold?'Peer is on hold':c.kind==='video'?'Video call':'Voice call';
+ visible('incomingControls',c.state==='incoming');visible('activeControls',c.state!=='incoming');visible('callTimer',active);visible('videoStage',active&&c.kind==='video');visible('cameraCall',active&&c.kind==='video');
+ for(const id of ['muteCall','holdCall','cameraCall'])$(id).disabled=!active;
+ $('muteCall').classList.toggle('selected',c.muted);$('holdCall').classList.toggle('selected',c.localHold);$('cameraCall').classList.toggle('selected',c.cameraOff);
+ $('muteCall').setAttribute('aria-pressed',String(c.muted));$('holdCall').setAttribute('aria-pressed',String(c.localHold));$('cameraCall').setAttribute('aria-pressed',String(c.cameraOff));
+ $('muteCall').setAttribute('aria-label',c.muted?'Unmute microphone':'Mute microphone');$('holdCall').setAttribute('aria-label',c.localHold?'Resume call':'Hold call');$('cameraCall').setAttribute('aria-label',c.cameraOff?'Turn camera on':'Turn camera off');
+ $('callChat').disabled=!active;visible('voiceCall',false);visible('videoCall',false);
+}
+function newCall(id,kind,state){const c={id,kind,state,stream:null,muted:false,localHold:false,remoteHold:false,cameraOff:false,started:0};call=c;callUI(true);renderCall();return c}
+function ringTimeout(c){clearTimeout(ringTimer);ringTimer=setTimeout(()=>{if(call===c&&c.state!=='active')finishCall(true,'Call timed out')},30000)}
+async function acquire(c){
+ const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:c.kind==='video'?{width:{ideal:640,max:1280},height:{ideal:360,max:720},frameRate:{ideal:24,max:30},facingMode:'user'}:false});
+ if(call!==c){stream.getTracks().forEach(t=>t.stop());return false}
+ c.stream=stream;for(const track of stream.getTracks()){track.enabled=false;track.onended=()=>{if(call===c)finishCall(true,'Microphone or camera disconnected')}}
+ return true;
+}
+async function attachMedia(c){
+ await mediaCleanup;if(call!==c||!pc)return false;
+ for(const t of pc.getTransceivers()){const track=c.stream?.getTracks().find(x=>x.kind===t.receiver.track.kind);if(track){await t.sender.replaceTrack(track);if(call!==c)return false}}
+ return true;
+}
+function applyMedia(c){
+ if(call!==c)return;const paused=c.localHold||c.remoteHold;
+ for(const t of c.stream?.getTracks()||[])t.enabled=c.state==='active'&&!paused&&(t.kind==='audio'?!c.muted:!c.cameraOff);
+ $('remoteAudio').muted=c.state!=='active'||paused;$('remoteVideo').style.visibility=paused?'hidden':'visible';
+}
+function timer(){if(!call?.started)return;const n=Math.floor((Date.now()-call.started)/1000);$('callTimer').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function startMedia(c){
+ if(call!==c)return;c.state='active';c.started=Date.now();clearTimeout(ringTimer);renderCall();applyMedia(c);
+ const rx=pc.getReceivers().map(r=>r.track);$('remoteAudio').srcObject=new MediaStream(rx.filter(t=>t.kind==='audio'));$('remoteVideo').srcObject=new MediaStream(rx.filter(t=>t.kind==='video'));$('localVideo').srcObject=c.stream;
+ $('remoteAudio').play().then(()=>visible('playAudio',false)).catch(()=>{if(call===c)visible('playAudio',true)});if(c.kind==='video'){$('remoteVideo').play().catch(()=>{});$('localVideo').play().catch(()=>{})}
+ clearInterval(callTick);timer();callTick=setInterval(timer,500);
+}
+function finishCall(notify=false,reason=''){
+ const c=call;if(!c)return;call=null;clearTimeout(ringTimer);clearInterval(callTick);ringTimer=callTick=null;
+ if(notify&&dc?.readyState==='open'&&ready){try{sendJSON({t:'call-end',id:c.id})}catch{}}
+ c.stream?.getTracks().forEach(t=>t.stop());
+ const senders=pc?.getSenders?.()||[];mediaCleanup=mediaCleanup.catch(()=>{}).then(()=>Promise.allSettled(senders.map(s=>s.replaceTrack(null))));
+ for(const id of ['localVideo','remoteVideo','remoteAudio']){$(id).pause();$(id).srcObject=null}visible('playAudio',false);
+ callUI(false);visible('voiceCall',ready&&peerCalls&&mediaReady());visible('videoCall',ready&&peerCalls&&mediaReady());
+ if(reason&&ready)bubble('System',reason);
+}
+async function dial(kind){
+ if(!ready||!peerCalls||!mediaReady()||call)return;const c=newCall(randomID(),kind,'preparing');ringTimeout(c);
+ try{if(!await acquire(c))return;c.state='outgoing';renderCall();sendJSON({t:'call-offer',id:c.id,kind});ringTimeout(c)}
+ catch(e){if(call===c)finishCall(false,'Call could not start: '+friendly(e))}
+}
+async function answerIncoming(){
+ const c=call;if(!c||c.state!=='incoming')return;c.state='answering';renderCall();
+ try{if(!await acquire(c)||!await attachMedia(c))return;sendJSON({t:'call-answer',id:c.id});startMedia(c)}
+ catch(e){if(call===c)finishCall(true,'Call could not start: '+friendly(e))}
+}
+async function callMessage(m){
+ if(typeof m.id!=='string'||!/^[0-9a-f]{32}$/.test(m.id))return;
+ if(m.t==='call-offer'){
+  if(!peerCalls||!mediaReady()||call||!['voice','video'].includes(m.kind)){sendJSON({t:'call-end',id:m.id});return}
+  const c=newCall(m.id,m.kind,'incoming');ringTimeout(c);return;
+ }
+ const c=call;if(!c||m.id!==c.id)return;
+ if(m.t==='call-end'){finishCall(false,c.state==='active'?'Call ended':'Call declined or cancelled');return}
+ if(m.t==='call-answer'&&c.state==='outgoing'){
+  c.state='answering';renderCall();try{if(await attachMedia(c))startMedia(c)}catch(e){if(call===c)finishCall(true,'Call could not start: '+friendly(e))}return;
+ }
+ if(m.t==='call-hold'&&c.state==='active'&&typeof m.held==='boolean'){c.remoteHold=m.held;applyMedia(c);renderCall()}
+}
+$('voiceCall').onclick=()=>dial('voice');$('videoCall').onclick=()=>dial('video');$('answerCall').onclick=answerIncoming;$('declineCall').onclick=()=>finishCall(true,'Call declined');$('endCall').onclick=()=>finishCall(true,'Call ended');
+$('muteCall').onclick=()=>{if(call?.state==='active'){call.muted=!call.muted;applyMedia(call);renderCall()}};
+$('holdCall').onclick=()=>{if(call?.state==='active'){call.localHold=!call.localHold;applyMedia(call);renderCall();try{sendJSON({t:'call-hold',id:call.id,held:call.localHold})}catch{finishCall(false,'Connection interrupted')}}};
+$('cameraCall').onclick=()=>{if(call?.state==='active'){call.cameraOff=!call.cameraOff;applyMedia(call);renderCall()}};
+$('playAudio').onclick=()=>$('remoteAudio').play().then(()=>visible('playAudio',false)).catch(()=>{});
+$('callChat').onclick=()=>{if(call?.state==='active')callUI(false)};$('returnCall').onclick=()=>{if(call){callUI(true);renderCall()}};$('chatDisconnect').onclick=()=>reset(false);
+$('create').onclick=create;$('join').onclick=join;$('apply').onclick=apply;$('disconnect').onclick=()=>reset(false);$('reject').onclick=()=>{reset(false);status('Connection rejected','No messages were released.','error')};$('accept').onclick=accept;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(currentOutput);status('Code copied','Paste it on the other device.')}catch{$('outCode').focus();$('outCode').select();status('Code selected','Copy it manually.')}};$('saveCode').onclick=()=>downloadText('offline-connect-'+(role==='create'?'offer':'answer')+'.txt',currentOutput);
+$('loadCode').onclick=()=>$('codeFile').click();$('codeFile').onchange=async()=>{const file=$('codeFile').files[0];if(file&&file.size<=MAX_CODE){$('inCode').value=await file.text();status('Code loaded','Select Use code to continue.')}else if(file)error('Code file is too large.');$('codeFile').value=''};
+$('report').onclick=async()=>{const value=lastReport||connectionReport($('statusDetail').textContent);$('reportText').value=value;visible('reportText',true);try{await navigator.clipboard.writeText(value);$('report').textContent='Report copied'}catch{$('reportText').select();$('report').textContent='Select and copy report'}}; $('compose').onsubmit=sendText;$('attach').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const file=$('fileInput').files[0];$('fileInput').value='';void chooseFile(file)};$('fileAccept').onclick=allowFile;$('fileDecline').onclick=declineFile;
+window.addEventListener('pagehide',()=>{finishCall(false);try{if(pc)pc.close()}catch{}});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.isSecureContext){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('cacheStatus').textContent='Offline shell ready'}).catch(()=>{$('cacheStatus').textContent='Cache unavailable — keep tab open'})}else {$('cacheStatus').textContent=location.protocol==='file:'?'Standalone HTML':'Use HTTPS / offline HTML'}
+})();
+</script></body></html>
