@@ -1,0 +1,14 @@
+<resources>
+  <style name="OCDialogNeonLight" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#006A83</item></style>
+  <style name="OCDialogNeonDark" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#22DAE9</item></style>
+  <style name="OCDialogGlassLight" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#5E40BC</item></style>
+  <style name="OCDialogGlassDark" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#AEB0FF</item></style>
+  <style name="OCDialogMaterialLight" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#356840</item></style>
+  <style name="OCDialogMaterialDark" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#A8D0AB</item></style>
+  <style name="OCDialogOceanLight" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#1558BF</item></style>
+  <style name="OCDialogOceanDark" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#91BCFF</item></style>
+  <style name="OCDialogSunsetLight" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#A8452A</item></style>
+  <style name="OCDialogSunsetDark" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#FFB493</item></style>
+  <style name="OCDialogSlateLight" parent="@android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#6941A5</item></style>
+  <style name="OCDialogSlateDark" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#C7A6FF</item></style>
+</resources>

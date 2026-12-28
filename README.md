@@ -1,13 +1,13 @@
-# Offline Connect — v0.2 browser / v0.7 Android
+# Offline Connect — v0.2 browser / v0.8 Android
 
-[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.7.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.7.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
+[Browser app](https://sanzay83.github.io/OfflineConnect/) · [Download signed Android APK (v0.8.0)](https://sanzay83.github.io/OfflineConnect/downloads/Offline-Connect-0.8.0.apk) · [Native Android source and build guide](android/README.md) · [Standalone HTML](docs/Offline-Connect-Web-0.2.html)
 
 Free and open-source, Apache-2.0. Both versions are early development prototypes, not independently audited; native v0.2 Bluetooth messaging was confirmed by the owner.
 
 ## Native Android: eight-digit join code
-SHA-256 (APK): `e99480e8668fac16ab8956b8f4e910033bf8c9f2f1acb3f15ccd0bd6f29e318e`.
+SHA-256 (APK): `3e0ea4e0266f53d734b3dd08b509daef0f01ebe73efb4f84926b4b0aa6c84f9a`.
 
-Android v0.7 shows nearby Android radio devices in a radar and list. Tap the other phone, accept the OS and app connection requests, then enter the receiver's eight-digit code. No QR is used. The new Wi-Fi Direct path scans peers directly instead of DNS-SD; Bluetooth supports direct selection of nearby or bonded devices. Version 0.7 adds speaker/volume, push-to-talk, Bluetooth group voice (host-mediated, up to four), bounded authenticated reconnect/alternate radio fallback, and connection diagnostics. Install v0.7 on all phones. Radio fallback may need permission or peer selection; group host decrypts and mixes audio. Text and foreground two-way voice calls use the authenticated encrypted channel. Bluetooth worked in the previous release; the updated radio paths require physical phone testing.
+Android v0.8 has six selectable native UI themes (Neon Pulse, Liquid Glass, Material You, Ocean Minimal, Sunset Soft and Slate Pro) with a saved light/dark mode, improved multiline chat rendering, proximity touch protection during earpiece calls, and group voice over Wi-Fi Direct or Bluetooth (up to four phones). Wi-Fi Direct group calling is beta and no external router or internet is needed. One trusted host creates the group, guests find the host and accept Android's invitation, then each app request is accepted and authenticated with an eight-digit code. The host decrypts and mixes audio, so guests do not have end-to-end encryption with one another. Direct discovery, request-first eight-digit pairing, authenticated text and voice, speakerphone, hold, mute, volume, push-to-talk, bounded reconnect/alternate radio fallback and diagnostics remain supported. Install v0.8 on all phones. The prior direct calls worked on the owner's phones. Software tests cover message payload fidelity, twelve theme appearances, proximity thresholds and group interface selection; physical device UI, proximity and Wi-Fi group voice need field testing.
 
 ## Browser companion
 A static local-network messenger, no account required in the app itself. Open the same app on both phones or laptops before going offline. No separate router is required: one Android phone can create a hotspot with mobile data off, if supported by the device, and the other phone or laptop can join it. This depends on the operating system, hotspot and browser permitting peer communication. Native Android is still needed for true Wi-Fi Direct or Bluetooth without hotspot setup.

@@ -1,7 +1,7 @@
-# Offline Connect — Android v0.7.0
+# Offline Connect — Android v0.8.0
 A free, open-source offline communicator. Android first (Android 8.0 / API 26 and newer), iPhone later.
 
-**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.7 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
+**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.8 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
 
 ## Nearby radar and request-first pairing
 1. Open the app on both phones; choose the same radio. For Bluetooth approve visibility and any system pairing prompt. For Wi-Fi Direct turn on Wi-Fi and Location, and grant Nearby Devices permission. Mobile data can be off.
@@ -9,6 +9,13 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 3. Accept Android's connection invitation if prompted. The receiving app then displays a connection request. Accept only the person you expect.
 4. Only after acceptance, the receiver sees an eight-digit code (including leading zeros). Share it in person. The sender's input prompt appears after acceptance. Enter the code on the requesting phone.
 5. Once the code is authenticated and both peers are ready, send messages or tap Voice call. If a request fails, choose the radio again; codes are fresh per request. If both phones tap each other simultaneously, retry with only one sender.
+
+## Changes in v0.8
+- Six selectable design themes: Neon Pulse, Liquid Glass, Material You (default), Ocean Minimal, Sunset Soft, and Slate Pro. Each supports light and dark modes. Open the gear on discovery, preview options and apply. Design and mode are saved locally and carried into group voice and dialogs. These are lightweight native UI interpretations, not bitmap replicas of the mockups.
+- Message display layout uses explicitly sized rows and visible, contrasting multiline text instead of nested wrap-content selectable text. Long-press a message to copy it. Composer keeps meaningful whitespace and Unicode, rejects empty/invisible-only messages and oversize UTF-8 payloads. Encrypted round-trip software tests check exact text in both directions (including Nepali, Telugu, Arabic, emoji and line breaks); the reported blank display needs field confirmation.
+- During live earpiece calls, Android's front proximity wake lock turns the display off when supported; sensor-based touch suppression is the fallback. Protection releases on speakerphone, call end, or app background. A phone without a usable proximity sensor retains normal touch controls. Hardware screen behavior must be tested on the target phones.
+- Wi-Fi Direct group voice (beta): first open **Group voice → Host Wi-Fi Direct group** on one device. Other phones select **Join Wi-Fi Direct group** and the host in nearby discovery. Allow Android's Wi-Fi invitation, then separately accept each app request and authenticate using the host's fresh eight-digit code. A host plus up to three guests use a real local P2P group, no external router/hotspot or internet. Local TCP binds to the P2P interface; Bluetooth groups remain available. Use a trusted host because group audio is decrypted and mixed on the host, not E2EE among guests. Keep the group screen open. Wi-Fi Direct concurrency, discovery, permissions and physical voice quality still require handset testing.
+- The website's separate browser prototype is unchanged except the Android installer link. Pairing, authenticated direct calls, recovery and push-to-talk remain supported in the native app.
 
 ## Changes in v0.7
 - Speakerphone button selects the Android communication route when supported. The call volume slider changes only that session's playback gain; mute and hold remain independent. Call icons stay compact.
@@ -43,7 +50,7 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 The GitHub Pages browser app is a separate WebRTC prototype. A static offline page has no local discovery/signaling mechanism to resolve an eight-digit code. A phone-hosted local signaling helper could enable a code-based browser flow in a future release; no internet signaling service is added. Browser v0.2 still uses QR-based exchange and is not compatible with this native code protocol.
 
 ## Roadmap
-Next: validate v0.7 recovery and multi-phone voice on actual hardware; then file transfers, full group messaging, and video. Keep the app focused on messaging and calls. No guarantee of communication beyond radio range.
+Next: validate v0.8 message display, light/dark themes, proximity behavior, Wi-Fi Direct groups, recovery and voice on actual hardware; then file transfers, full group messaging, and video. Keep the app focused on messaging and calls. No guarantee of communication beyond radio range.
 
 ## Build
 Open the project in Android Studio with JDK 17+, Android SDK 35, AGP 8.7.3 and Gradle 8.9. Run the app configuration or `gradle assembleDebug`.

@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     private long callId;
     private int callState; // 0 idle, 1 outgoing, 2 incoming, 3 active
     private volatile VoiceAudio voice;
+    private CallProximityGuard proximity;
     private volatile long activeVoiceId;
     private ImageButton callButton, muteButton, holdButton, exitButton, speakerButton, volumeButton, walkieButton, talkButton;
     private LinearLayout callIcons;
@@ -78,6 +79,8 @@ public final class MainActivity extends Activity {
     private AlertDialog incomingCall;
     private Runnable microphoneAction;
     private boolean dark, registered, wifiStarting;
+    private int themeId;
+    private ThemePalette palette;
     private Runnable permissionAction;
     private BluetoothAdapter bt;
     private WifiP2pManager p2p;
@@ -91,16 +94,22 @@ public final class MainActivity extends Activity {
     private Button wifiButton, bluetoothButton, disconnectButton, refreshButton;
     private String radarKey="";
     private ScrollView chatScroll;
-    private Button send, confirm;
+    private ImageButton send;
+    private Button confirm;
     private int bg,panel,fg,muted,accent,accentLight,outline;
     private final ArrayList<String[]> chat=new ArrayList<>();
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        proximity=new CallProximityGuard(this,()->{
+            VoiceAudio audio=voice;
+            if(audio!=null)audio.setTalking(false);
+            if(talkButton!=null){talkButton.setPressed(false);updateMediaIcons();}
+        });
         lastBtAddress=getPreferences(MODE_PRIVATE).getString("lastBtPeer","");
         nickname=getPreferences(MODE_PRIVATE).getString("nickname","My device");
         autoRecovery=getPreferences(MODE_PRIVATE).getBoolean("autoRecovery",true);
-        dark=getPreferences(MODE_PRIVATE).getBoolean("dark",(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);
+        palette=ThemePalette.read(this);dark=palette.dark;themeId=palette.id;
         BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
         bt=bm==null?null:bm.getAdapter();
         p2p=(WifiP2pManager)getSystemService(WIFI_P2P_SERVICE);
@@ -121,11 +130,11 @@ public final class MainActivity extends Activity {
     private Button button(String label,boolean primary,Runnable action){
         Button b=new Button(this);b.setText(label);b.setTextSize(14);b.setAllCaps(false);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setLetterSpacing(.01f);
-        styleButton(b,primary?accent:panel,primary?Color.WHITE:fg,primary?0:outline);
+        styleButton(b,primary?accent:panel,primary?palette.onAccent:fg,primary?0:outline);
         b.setOnClickListener(v->action.run());return b;
     }
     private void styleButton(Button b,int fill,int color,int border){
-        b.setTextColor(color);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337E9BC0),round(fill,16,border),null));padding(b,12,10);
+        b.setTextColor(color);b.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple()),round(fill,palette.buttonRadius,border),null));padding(b,12,10);
         b.setStateListAnimator(null);
     }
     private ImageButton iconButton(int icon,String label,Runnable action){
@@ -136,8 +145,8 @@ public final class MainActivity extends Activity {
     }
     private void paintIcon(ImageButton b,int icon,String label,boolean selected,boolean danger){
         b.setImageResource(icon);b.setContentDescription(label);b.setTooltipText(label);
-        b.setImageTintList(ColorStateList.valueOf(danger||selected?Color.WHITE:fg));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337E9BC0),round(danger?0xFFB4233C:selected?accent:panel,24,danger||selected?0:outline),null));
+        b.setImageTintList(ColorStateList.valueOf(danger?Color.WHITE:selected?palette.onAccent:fg));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple()),round(danger?0xFFB4233C:selected?accent:accentLight,24,danger||selected?0:outline),null));
         b.setSelected(selected);
     }
     private void addIcon(LinearLayout l,ImageButton b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(48));p.leftMargin=dp(5);l.addView(b,p);}
@@ -146,41 +155,40 @@ public final class MainActivity extends Activity {
     }
     private void gap(LinearLayout l,int d){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(d)));}
     private void rowButton(LinearLayout l,Button b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);l.addView(b,p);}
-    private void card(LinearLayout l,int radius){l.setBackground(round(panel,radius,outline));padding(l,16,14);}
-    private TextView badge(String value){TextView t=text(value,11,dark?0xFFAEC6FF:0xFF244EAC,true);t.setLetterSpacing(.08f);t.setBackground(round(accentLight,20,0));padding(t,10,7);return t;}
+    private void card(LinearLayout l,int radius){l.setBackground(round(panel,palette.cardRadius,outline));padding(l,16,14);}
+    private TextView badge(String value){TextView t=text(value,11,palette.badgeFg(),true);t.setLetterSpacing(.08f);t.setBackground(round(accentLight,20,0));padding(t,10,7);return t;}
     private TextView avatar(String name,int size){
         String clean=safeName(name);String letter=clean.isEmpty()?"?":new String(Character.toChars(clean.codePointAt(0))).toUpperCase(Locale.ROOT);
-        TextView a=text(letter,20,Color.WHITE,true);a.setGravity(Gravity.CENTER);a.setBackground(round(accent,size/2,0));a.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));return a;
+        TextView a=text(letter,20,palette.onAccent,true);a.setGravity(Gravity.CENTER);a.setBackground(round(accent,size/2,0));a.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));return a;
     }
-    private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);}
+    private AlertDialog.Builder dialog(){return palette.dialog(this);}
     private void buildUi(){
         String previous=status==null?"Ready to connect":status.getText().toString();
         String draft=composer==null?"":composer.getText().toString();
-        bg=Color.parseColor(dark?"#101623":"#F2F5FC");panel=Color.parseColor(dark?"#1B2436":"#FFFFFF");
-        fg=Color.parseColor(dark?"#F1F5FF":"#17243F");muted=Color.parseColor(dark?"#A8B7D1":"#53637E");
-        accent=Color.parseColor(dark?"#436BC9":"#315BC5");accentLight=Color.parseColor(dark?"#283B63":"#E4ECFF");outline=Color.parseColor(dark?"#374562":"#DAE2F1");
-        getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
-        getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        root=vertical();root.setBackgroundColor(bg);padding(root,16,12);
+        palette=ThemePalette.get(themeId,dark);
+        bg=palette.bg;panel=palette.panel;fg=palette.fg;muted=palette.muted;
+        accent=palette.accent;accentLight=palette.accentLight;outline=palette.outline;
+        palette.applyWindow(this);
+        root=vertical();root.setBackground(palette.background());padding(root,16,12);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             v.setPadding(dp(16)+insets.getSystemWindowInsetLeft(),dp(12)+insets.getSystemWindowInsetTop(),dp(16)+insets.getSystemWindowInsetRight(),dp(12)+insets.getSystemWindowInsetBottom());return insets;
         });
         LinearLayout head=horizontal();ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.ic_launcher);
-        mark.setBackground(round(accent,14,0));mark.setClipToOutline(true);head.addView(mark,new LinearLayout.LayoutParams(dp(46),dp(46)));
+        mark.setBackground(round(accent,palette.buttonRadius,0));mark.setClipToOutline(true);head.addView(mark,new LinearLayout.LayoutParams(dp(46),dp(46)));
         LinearLayout labels=vertical();labels.setPadding(dp(11),0,dp(6),0);title=text("Offline Connect",22,fg,true);labels.addView(title);gap(labels,4);
         headerSubtitle=text("PRIVATE • NO INTERNET REQUIRED",10,muted,true);headerSubtitle.setLetterSpacing(.06f);labels.addView(headerSubtitle);
         head.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-        Button theme=button(dark?"Light":"Dark",false,()->{dark=!dark;getPreferences(MODE_PRIVATE).edit().putBoolean("dark",dark).apply();buildUi();});theme.setContentDescription("Switch to "+(dark?"light":"dark")+" theme");head.addView(theme);
+        ImageButton theme=iconButton(R.drawable.ic_settings,"Settings and appearance",this::showAppearance);addIcon(head,theme);
         discoveryHeader=vertical();discoveryHeader.addView(head);gap(discoveryHeader,12);root.addView(discoveryHeader);
-        status=text(previous,13,fg,true);status.setBackground(round(accentLight,14,0));padding(status,13,10);root.addView(status);
-        chatHeader=horizontal();chatHeader.setGravity(Gravity.CENTER_VERTICAL);chatHeader.setBackground(round(panel,18,outline));padding(chatHeader,9,7);
+        status=text(previous,13,fg,true);status.setBackground(round(accentLight,palette.buttonRadius,0));padding(status,13,10);root.addView(status);
+        chatHeader=horizontal();chatHeader.setGravity(Gravity.CENTER_VERTICAL);chatHeader.setBackground(round(panel,palette.cardRadius,outline));padding(chatHeader,9,7);
         LinearLayout peerLabels=vertical();peerLabels.setPadding(dp(4),0,dp(3),0);
         peerHeading=text("Conversation",18,fg,true);peerHeading.setMaxLines(1);peerHeading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         peerLabels.addView(peerHeading);gap(peerLabels,4);peerSubheading=text("Connected",11,muted,false);peerLabels.addView(peerSubheading);peerSubheading.setOnLongClickListener(v->{showDiagnostics();return true;});
         chatHeader.addView(peerLabels,new LinearLayout.LayoutParams(0,-2,1));
         callButton=iconButton(R.drawable.ic_call,"Voice call",this::callClicked);addIcon(chatHeader,callButton);
         exitButton=iconButton(R.drawable.ic_disconnect,"Disconnect device",this::disconnectSession);addIcon(chatHeader,exitButton);root.addView(chatHeader);
-        callControls=vertical();callControls.setBackground(round(accentLight,16,0));padding(callControls,8,6);
+        callControls=vertical();callControls.setBackground(round(accentLight,palette.cardRadius,0));padding(callControls,8,6);
         callStatus=text("Voice call",13,fg,true);callStatus.setGravity(Gravity.CENTER);callControls.addView(callStatus);gap(callControls,6);
         callIcons=horizontal();callIcons.setGravity(Gravity.CENTER);
         muteButton=iconButton(R.drawable.ic_mic,"Mute microphone",this::toggleMute);addCallIcon(muteButton);
@@ -207,7 +215,7 @@ public final class MainActivity extends Activity {
         LinearLayout profileLabel=vertical();profileLabel.setPadding(dp(12),0,dp(8),0);
         profileLabel.addView(text("YOUR DEVICE",10,muted,true));gap(profileLabel,4);
         TextView myName=text(nickname,16,fg,true);myName.setMaxLines(2);myName.setEllipsize(android.text.TextUtils.TruncateAt.END);profileLabel.addView(myName);
-        profile.addView(profileLabel,new LinearLayout.LayoutParams(0,-2,1));profile.addView(button("Edit",false,this::editProfile));discoveryTools.addView(profile);gap(discoveryTools,18);
+        profile.addView(profileLabel,new LinearLayout.LayoutParams(0,-2,1));profile.addView(button("Edit",false,this::editProfile));
         discoveryTools.addView(text("Connect nearby",24,fg,true));gap(discoveryTools,5);
         discoveryTools.addView(text("Pick the same connection type on both phones.",13,muted,false));gap(discoveryTools,12);
         LinearLayout actions=horizontal();
@@ -220,14 +228,19 @@ public final class MainActivity extends Activity {
         rowButton(sub,refreshButton);rowButton(sub,disconnectButton);discoveryTools.addView(sub);gap(discoveryTools,8);
         autoSwitch=new Switch(this);autoSwitch.setText("Auto reconnect / switch");autoSwitch.setTextColor(fg);autoSwitch.setChecked(autoRecovery);autoSwitch.setOnCheckedChangeListener((v,on)->{
             autoRecovery=on;getPreferences(MODE_PRIVATE).edit().putBoolean("autoRecovery",on).apply();if(!on&&recovering){reset(true);setStatus("Auto recovery cancelled");}
-        });discoveryTools.addView(autoSwitch);gap(discoveryTools,6);
+        });
+        autoSwitch.setMinHeight(dp(48));
+        autoSwitch.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent,muted}));
+        autoSwitch.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accentLight,outline}));
         LinearLayout extra=horizontal();rowButton(extra,button("Connection diagnostics",false,this::showDiagnostics));
         rowButton(extra,button("Group voice",false,()->{if(channel!=null||connecting||wifiInvitePending||recovering){toast("Disconnect the current session first.");return;}reset(true);startActivity(new Intent(this,GroupActivity.class).putExtra("nickname",nickname));}));
-        discoveryTools.addView(extra);gap(discoveryTools,14);
         peerPanel=vertical();card(peerPanel,22);discoveryContent.addView(peerPanel);
         modeText=text("Nearby devices",18,fg,true);peerPanel.addView(modeText);gap(peerPanel,6);
         info=text("",13,muted,false);info.setLineSpacing(dp(2),1);peerPanel.addView(info);
         deviceList=vertical();peerPanel.addView(deviceList);gap(discoveryContent,12);
+        discoveryContent.addView(extra);gap(discoveryContent,6);
+        discoveryContent.addView(autoSwitch);gap(discoveryContent,8);
+        discoveryContent.addView(profile);gap(discoveryContent,14);
         verifyPanel=vertical();card(verifyPanel,18);
         verifyPanel.addView(text("Verify your connection",17,fg,true));
         verifyPanel.addView(text("Compare every character of this code in person on both phones. If they differ, disconnect.",13,muted,false));
@@ -239,15 +252,68 @@ public final class MainActivity extends Activity {
         if(chat.isEmpty())chatList.addView(text("Start your private conversation with a message.",14,muted,false));
         else for(String[] v:chat)addBubble(v[0],v[1],false);
         body.addView(details,new LinearLayout.LayoutParams(-1,-1));chatScroll=details;
-        composerBar=horizontal();composer=new EditText(this);composer.setTextColor(fg);composer.setHintTextColor(muted);composer.setHint("Write a message");composer.setTextSize(16);composer.setSingleLine(false);composer.setMaxLines(4);composer.setBackground(round(panel,22,outline));padding(composer,16,12);composer.setText(draft);
+        composerBar=horizontal();composer=new EditText(this);composer.setTextColor(fg);composer.setHintTextColor(muted);composer.setHint("Write a message");composer.setTextSize(16);composer.setSingleLine(false);composer.setMaxLines(4);composer.setBackground(round(panel,palette.buttonRadius,outline));padding(composer,16,12);composer.setText(draft);
         composerBar.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        send=button("Send",true,this::sendText);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(76),dp(50));sp.setMargins(dp(8),0,0,0);composerBar.addView(send,sp);
+        send=iconButton(R.drawable.ic_send,"Send message",this::sendText);paintIcon(send,R.drawable.ic_send,"Send message",true,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(52),dp(52));sp.setMargins(dp(8),0,0,0);composerBar.addView(send,sp);
         root.addView(composerBar);
         setContentView(root);radarKey="";renderPeers();refreshConnection();
     }
+    private void showAppearance(){
+        // A tentative appearance can be previewed without disturbing an existing pairing request.
+        final int[] choice={themeId};final boolean[] night={dark};
+        LinearLayout box=vertical();padding(box,18,8);
+        box.addView(text("Choose a design and display mode.",14,fg,false));gap(box,8);
+        LinearLayout modes=horizontal();
+        Button light=button("Light mode",!night[0],()->{}),darkMode=button("Dark mode",night[0],()->{});
+        rowButton(modes,light);rowButton(modes,darkMode);box.addView(modes);gap(box,10);
+        LinearLayout designs=vertical();box.addView(designs);
+        class Preview {
+            void draw(){
+                styleButton(light,!night[0]?accent:panel,!night[0]?palette.onAccent:fg,!night[0]?0:outline);
+                styleButton(darkMode,night[0]?accent:panel,night[0]?palette.onAccent:fg,night[0]?0:outline);
+                light.setSelected(!night[0]);darkMode.setSelected(night[0]);
+                designs.removeAllViews();
+                for(int i=1;i<=ThemePalette.NAMES.length;i++){
+                    final int id=i;ThemePalette sample=ThemePalette.get(id,night[0]);boolean selected=choice[0]==id;
+                    LinearLayout row=horizontal();row.setMinimumHeight(dp(64));padding(row,10,7);
+                    row.setBackground(new RippleDrawable(ColorStateList.valueOf(sample.ripple()),round(sample.panel,sample.cardRadius,selected?sample.accent:sample.outline),null));
+                    TextView swatch=text("Aa",16,sample.onAccent,true);
+                    swatch.setGravity(Gravity.CENTER);swatch.setBackground(round(sample.accent,18,0));
+                    swatch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    row.addView(swatch,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                    LinearLayout textBox=vertical();textBox.setPadding(dp(10),0,dp(6),0);
+                    textBox.addView(text(sample.name,16,sample.fg,true));gap(textBox,3);
+                    textBox.addView(text(ThemePalette.DESCRIPTIONS[id-1],12,sample.muted,false));
+                    row.addView(textBox,new LinearLayout.LayoutParams(0,-2,1));
+                    TextView check=text(selected?"✓":"",20,sample.accent,true);check.setGravity(Gravity.CENTER);row.addView(check,new LinearLayout.LayoutParams(dp(24),dp(32)));
+                    row.setContentDescription(sample.name+", "+ThemePalette.DESCRIPTIONS[id-1]+(selected?", selected":""));
+                    row.setSelected(selected);row.setFocusable(true);row.setClickable(true);
+                    row.setOnClickListener(v->{choice[0]=id;selectRows();});
+                    designs.addView(row,new LinearLayout.LayoutParams(-1,-2));gap(designs,6);
+                }
+            }
+            void selectRows(){
+                for(int k=0;k<designs.getChildCount();k++){
+                    View child=designs.getChildAt(k);if(!(child instanceof LinearLayout))continue;
+                    int item=k/2+1;ThemePalette sample=ThemePalette.get(item,night[0]);boolean selected=item==choice[0];
+                    child.setSelected(selected);
+                    child.setBackground(new RippleDrawable(ColorStateList.valueOf(sample.ripple()),round(sample.panel,sample.cardRadius,selected?sample.accent:sample.outline),null));
+                    child.setContentDescription(sample.name+", "+ThemePalette.DESCRIPTIONS[item-1]+(selected?", selected":""));
+                    ((TextView)((LinearLayout)child).getChildAt(2)).setText(selected?"✓":"");
+                }
+            }
+        }
+        Preview preview=new Preview();
+        light.setOnClickListener(v->{night[0]=false;preview.draw();});darkMode.setOnClickListener(v->{night[0]=true;preview.draw();});preview.draw();
+        ScrollView scroll=new ScrollView(this);scroll.addView(box);scroll.setFillViewport(false);
+        dialog().setTitle("Appearance").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Apply",(d,w)->{
+            themeId=choice[0];dark=night[0];
+            ThemePalette.preferences(this).edit().putInt(ThemePalette.KEY_ID,themeId).putBoolean(ThemePalette.KEY_DARK,dark).apply();buildUi();
+        }).show();
+    }
     private void editProfile(){
         if(channel!=null||connecting){toast("Disconnect before editing your profile.");return;}
-        EditText input=new EditText(this);input.setSingleLine(true);input.setText(nickname);input.setSelection(input.length());
+        EditText input=new EditText(dialog().getContext());input.setTextColor(fg);input.setBackgroundTintList(ColorStateList.valueOf(accent));input.setSingleLine(true);input.setText(nickname);input.setSelection(input.length());
         dialog()
           .setTitle("Your local nickname").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
             String n=input.getText().toString().trim();if(n.isEmpty()||n.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>128){toast("Use a shorter non-empty name.");return;}
@@ -311,8 +377,8 @@ public final class MainActivity extends Activity {
     }
     private void renderPeers(){
         if(deviceList==null)return;
-        styleButton(wifiButton,mode.equals("wifi")?accent:panel,mode.equals("wifi")?Color.WHITE:fg,mode.equals("wifi")?0:outline);
-        styleButton(bluetoothButton,mode.equals("bt")?accent:panel,mode.equals("bt")?Color.WHITE:fg,mode.equals("bt")?0:outline);
+        styleButton(wifiButton,mode.equals("wifi")?accent:panel,mode.equals("wifi")?palette.onAccent:fg,mode.equals("wifi")?0:outline);
+        styleButton(bluetoothButton,mode.equals("bt")?accent:panel,mode.equals("bt")?palette.onAccent:fg,mode.equals("bt")?0:outline);
         refreshButton.setEnabled(!mode.isEmpty()&&channel==null&&!connecting&&!wifiInvitePending);
         disconnectButton.setEnabled(!mode.isEmpty());
         modeText.setText(mode.isEmpty()?"Connect nearby":mode.equals("wifi")?"Wi-Fi Direct":"Bluetooth");
@@ -351,23 +417,28 @@ public final class MainActivity extends Activity {
                 peers.add(new Nearby(d.getAddress(),safeName(d.getName()),btSeen.contains(d.getAddress())?"Discovered nearby":"Previously paired",()->connectBluetooth(d)));
             }catch(SecurityException ignored){}
         }
-        int size=Math.max(dp(160),Math.min(getResources().getDisplayMetrics().widthPixels-dp(76),dp(300)));
+        int size=Math.max(dp(150),Math.min(getResources().getDisplayMetrics().widthPixels-dp(76),dp(themeId==6?220:themeId==4?260:300)));
         StringBuilder key=new StringBuilder(mode).append(size);
         for(Nearby peer:peers)key.append('|').append(peer.key).append('|').append(peer.name).append('|').append(peer.detail);
         if(key.toString().equals(radarKey))return;
         radarKey=key.toString();deviceList.removeAllViews();
         FrameLayout radar=new FrameLayout(this);
-        radar.setBackground(round(dark?0xFF141E31:0xFFF1F5FF,22,0));radar.setClipToOutline(true);
+        radar.setBackground(round(palette.radarBg,palette.cardRadius,0));radar.setClipToOutline(true);
         radar.addView(new View(this){
             final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c){
                 float cx=getWidth()/2f,cy=getHeight()/2f,r=Math.min(cx,cy)-dp(12);
-                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(outline);
-                for(int i=1;i<=3;i++)c.drawCircle(cx,cy,r*i/3,paint);
+                if(palette.radarStyle==2){
+                    paint.setStyle(Paint.Style.FILL);
+                    for(int i=3;i>0;i--){paint.setColor(ThemePalette.blend(palette.radarBg,palette.radarRing,(4-i)*.27f));c.drawCircle(cx,cy,r*i/3,paint);}
+                }else{
+                    paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(themeId==1?1.6f:1f));paint.setColor(palette.radarRing);
+                    for(int i=1;i<=3;i++)c.drawCircle(cx,cy,r*i/3,paint);
+                }
                 paint.setStyle(Paint.Style.FILL);paint.setColor(accentLight);c.drawCircle(cx,cy,dp(38),paint);
-                paint.setShader(new LinearGradient(cx-dp(26),cy-dp(26),cx+dp(26),cy+dp(26),0xFF6088EF,0xFF2547A4,Shader.TileMode.CLAMP));
+                paint.setShader(new LinearGradient(cx-dp(26),cy-dp(26),cx+dp(26),cy+dp(26),accent,palette.radarEnd,Shader.TileMode.CLAMP));
                 c.drawCircle(cx,cy,dp(29),paint);paint.setShader(null);
-                paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));
+                paint.setColor(palette.onAccent);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));
                 c.drawRoundRect(new RectF(cx-dp(8),cy-dp(19),cx+dp(8),cy+dp(2)),dp(4),dp(4),paint);
                 paint.setStyle(Paint.Style.FILL);c.drawCircle(cx,cy-dp(2),dp(1),paint);
                 paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(dp(10));c.drawText("YOU",cx,cy+dp(16),paint);
@@ -784,11 +855,11 @@ public final class MainActivity extends Activity {
     }
     private void sendText(){
         SecureChannel c=channel;if(c==null||!c.verified())return;
-        final long g=generation;String msg=composer.getText().toString().trim();if(msg.isEmpty())return;
-        if(msg.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>SecureChannel.MAX_TEXT){toast("Message is too long");return;}
+        final long g=generation;String msg=composer.getText().toString();if(!ChatText.hasContent(msg)){toast("Write a message first");return;}
+        if(!ChatText.fits(msg)){toast("Message is too long");return;}
         composer.setText("");
         control.execute(()->{try{c.sendText(msg);ui.post(()->{if(g==generation&&channel==c)addBubble("You",msg,true);});}
-            catch(Exception e){ui.post(()->{if(composer.getText().length()==0)composer.setText(msg);});onFailure(g,"Message send",e);}});
+            catch(Exception e){ui.post(()->{if(g==generation&&composer.getText().length()==0)composer.setText(msg);});onFailure(g,"Message send",e);}});
     }
     private void microphone(Runnable action){
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){action.run();return;}
@@ -808,6 +879,7 @@ public final class MainActivity extends Activity {
         VoiceAudio audio=voice;
         boolean active=channel!=null&&channel.verified()&&callState==3&&audio!=null;
         boolean speaker=active&&audio.isSpeaker(),ptt=active&&audio.isPushToTalk(),talking=ptt&&audio.isTalking();
+        if(proximity!=null)proximity.update(active&&foreground,speaker);
         talkButton.setVisibility(ptt?View.VISIBLE:View.GONE);talkButton.setEnabled(ptt&&!localHeld&&!remoteHeld&&!localMuted);
         paintIcon(speakerButton,R.drawable.ic_speaker,speaker?"Turn speakerphone off":"Turn speakerphone on",speaker,false);
         paintIcon(volumeButton,R.drawable.ic_volume,"Call volume",false,false);
@@ -823,7 +895,7 @@ public final class MainActivity extends Activity {
     private void showCallVolume(){
         VoiceAudio audio=voice;if(callState!=3||audio==null)return;
         LinearLayout box=vertical();padding(box,24,14);TextView pct=text(Math.round(audio.getVolume()*100)+"%",18,fg,true);pct.setGravity(Gravity.CENTER);box.addView(pct);
-        SeekBar bar=new SeekBar(this);bar.setMax(100);bar.setProgress(Math.round(audio.getVolume()*100));box.addView(bar);
+        SeekBar bar=new SeekBar(dialog().getContext());bar.setProgressTintList(ColorStateList.valueOf(accent));bar.setThumbTintList(ColorStateList.valueOf(accent));bar.setMax(100);bar.setProgress(Math.round(audio.getVolume()*100));box.addView(bar);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int value,boolean fromUser){pct.setText(value+"%");if(voice==audio)audio.setVolume(value/100f);}});
         dialog().setTitle("Call volume").setView(box).setPositiveButton("Done",null).show();
     }
@@ -884,6 +956,7 @@ public final class MainActivity extends Activity {
     private void endCall(boolean notifyPeer,String reason){
         long id=callId;callId=0;callState=0;localMuted=false;localHeld=false;remoteHeld=false;microphoneAction=null;activeVoiceId=0;
         if(incomingCall!=null){incomingCall.dismiss();incomingCall=null;}
+        if(proximity!=null)proximity.close();
         VoiceAudio audio=voice;voice=null;if(audio!=null)audio.close();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(notifyPeer&&id!=0)signalCall(SecureChannel.CALL_END,id);
@@ -893,16 +966,47 @@ public final class MainActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);buildUi();}
     @Override protected void onStart(){super.onStart();foreground=true;if(recovering&&mode.isEmpty())startRecoveryRadio(recoveryToken);}
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(!hasFocus&&voice!=null){voice.setTalking(false);if(talkButton!=null)updateMediaIcons();}}
-    @Override protected void onStop(){foreground=false;if(callState!=0)endCall(true,"Call ended while app was in background");super.onStop();}
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        if(proximity!=null&&proximity.shouldBlockTouch(event))return true;
+        return super.dispatchTouchEvent(event);
+    }
+    @Override protected void onStop(){foreground=false;if(proximity!=null)proximity.close();if(callState!=0)endCall(true,"Call ended while app was in background");super.onStop();}
     private void addBubble(String who,String msg,boolean store){
+        // Keep actual UTF-8 message data, and explicitly size rows and text to avoid
+        // zero-width selectable TextViews inside wrap-content bubbles on Android.
+        if(msg==null)return;
         if(store){chat.add(new String[]{who,msg});if(chat.size()==1)chatList.removeAllViews();if(chat.size()>200){chat.remove(0);if(chatList.getChildCount()>0)chatList.removeViewAt(0);}}
         boolean mine=who.equals("You");
-        LinearLayout bubble=vertical();bubble.setBackground(round(mine?accent:panel,18,mine?0:outline));padding(bubble,14,11);
-        TextView sender=text(who,11,mine?0xFFE4ECFF:muted,true);bubble.addView(sender);gap(bubble,5);
-        TextView content=text(msg,16,mine?Color.WHITE:fg,false);content.setLineSpacing(dp(2),1);content.setTextIsSelectable(true);
-        content.setMaxWidth(Math.max(dp(100),getResources().getDisplayMetrics().widthPixels-dp(105)));bubble.addView(content);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.gravity=mine?Gravity.END:Gravity.START;p.setMargins(mine?dp(38):0,dp(6),mine?0:dp(38),dp(2));chatList.addView(bubble,p);
-        if(store)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
+        int bubbleColor=mine?accent:panel;
+        ThemePalette colors=ThemePalette.read(this);
+        int bodyColor=mine?colors.onAccent:fg;
+        LinearLayout row=horizontal();row.setGravity(mine?Gravity.END:Gravity.START);
+        LinearLayout bubble=vertical();bubble.setBackground(round(bubbleColor,colors.cardRadius,mine?0:outline));padding(bubble,14,11);
+        TextView sender=text(who,11,mine?bodyColor:muted,true);
+        sender.setMaxLines(1);sender.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bubble.addView(sender,new LinearLayout.LayoutParams(-1,-2));gap(bubble,5);
+        TextView content=text(msg,16,bodyColor,false);
+        content.setVisibility(View.VISIBLE);content.setTextColor(bodyColor);
+        content.setText(msg,TextView.BufferType.NORMAL);
+        content.setSingleLine(false);content.setHorizontallyScrolling(false);content.setMaxLines(Integer.MAX_VALUE);
+        content.setGravity(Gravity.START|Gravity.TOP);
+        content.setIncludeFontPadding(true);content.setLineSpacing(dp(3),1f);
+        content.setTextIsSelectable(false);
+        content.setLongClickable(true);
+        content.setOnLongClickListener(v->{
+            android.content.ClipboardManager clips=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clips!=null){clips.setPrimaryClip(ClipData.newPlainText("Offline Connect message",msg));toast("Message copied");return true;}
+            return false;
+        });
+        bubble.addView(content,new LinearLayout.LayoutParams(-1,-2));
+        int available=chatList.getWidth()-chatList.getPaddingLeft()-chatList.getPaddingRight();
+        if(available<=0)available=getResources().getDisplayMetrics().widthPixels-dp(36);
+        int width=Math.max(dp(120),Math.min(dp(420),(int)(available*.84f)));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(width,-2);
+        row.addView(bubble,bp);
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(6);rp.bottomMargin=dp(2);
+        chatList.addView(row,rp);
+        if(store&&chatScroll!=null)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));
     }
     private void onFailure(long g,String where,Exception e){
         ui.post(()->{if(g!=generation||isFinishing())return;
