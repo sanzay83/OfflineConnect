@@ -17,6 +17,15 @@ final class VoiceAudio implements AutoCloseable {
     private final AtomicBoolean running=new AtomicBoolean();
     private volatile VoiceControlState media=new VoiceControlState(new CallMediaState(false,false,false),false,false);
     private volatile float volume=1f;
+    private volatile float localVisual,remoteVisual;
+    private volatile long localVisualTime,remoteVisualTime;
+    float visualLevel(){
+        long now=System.nanoTime(),stale=300000000L;
+        return Math.max(now-localVisualTime<stale?localVisual:0,now-remoteVisualTime<stale?remoteVisual:0);
+    }
+    private static float peak(short[] pcm){
+        int max=0;for(int i=0;i<pcm.length;i+=4)max=Math.max(max,Math.abs((int)pcm[i]));return max/32768f;
+    }
     private AudioRecord record;
     private AudioTrack track;
     private AcousticEchoCanceler echo;
@@ -53,13 +62,13 @@ final class VoiceAudio implements AutoCloseable {
     private void captureLoop(){
         try{Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);short[] pcm=new short[VoiceCodec.SAMPLES];while(running.get()){
             VoiceControlState snapshot=media;int pos=0;while(pos<pcm.length&&running.get()){int n=record.read(pcm,pos,pcm.length-pos,AudioRecord.READ_BLOCKING);if(n<=0)throw new IllegalStateException("Microphone read failed");pos+=n;}
-            if(running.get()&&pos==pcm.length&&snapshot==media&&snapshot.canSend())sender.send(VoiceCodec.encode(pcm));
+            if(running.get()&&pos==pcm.length&&snapshot==media&&snapshot.canSend()){localVisual=peak(pcm);localVisualTime=System.nanoTime();sender.send(VoiceCodec.encode(pcm));}
         }}catch(Exception e){if(running.get())failure.run();}
     }
     private void playLoop(){
         try{Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);while(running.get()){
             VoiceControlState snapshot=media;byte[] frame=queue.poll(100,TimeUnit.MILLISECONDS);if(frame==null||snapshot!=media||!snapshot.canPlay())continue;
-            short[] pcm=VoiceCodec.decode(frame);int pos=0;while(pos<pcm.length&&running.get()&&snapshot==media&&snapshot.canPlay()){int n=track.write(pcm,pos,pcm.length-pos,AudioTrack.WRITE_BLOCKING);if(n<=0)throw new IllegalStateException("Playback failed");pos+=n;}
+            short[] pcm=VoiceCodec.decode(frame);remoteVisual=peak(pcm);remoteVisualTime=System.nanoTime();int pos=0;while(pos<pcm.length&&running.get()&&snapshot==media&&snapshot.canPlay()){int n=track.write(pcm,pos,pcm.length-pos,AudioTrack.WRITE_BLOCKING);if(n<=0)throw new IllegalStateException("Playback failed");pos+=n;}
         }}catch(Exception e){if(running.get())failure.run();}
     }
     void receive(byte[] data){if(running.get()&&media.canPlay()&&!queue.offer(data)){queue.poll();if(media.canPlay())queue.offer(data);}}
@@ -75,7 +84,7 @@ final class VoiceAudio implements AutoCloseable {
     private void changeMedia(VoiceControlState next){
         VoiceControlState old=media;
         if(next==old)return;
-        media=next;
+        media=next;if(!next.canSend())localVisual=0;if(!next.canPlay())remoteVisual=0;
         if(old.canPlay()!=next.canPlay()){
             queue.clear();
             updateVolume();

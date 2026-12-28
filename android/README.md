@@ -1,7 +1,7 @@
-# Offline Connect — Android v0.8.0
+# Offline Connect — Android v0.9.0
 A free, open-source offline communicator. Android first (Android 8.0 / API 26 and newer), iPhone later.
 
-**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.8 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
+**Development/field-test build; not an audited secure messenger or emergency service.** Install v0.9 on all phones; new one-to-one recovery preflight is incompatible with earlier versions. Wi-Fi Direct or Bluetooth requires no internet, router, hotspot or third-party server. Android's INTERNET permission is required for local TCP.
 
 ## Nearby radar and request-first pairing
 1. Open the app on both phones; choose the same radio. For Bluetooth approve visibility and any system pairing prompt. For Wi-Fi Direct turn on Wi-Fi and Location, and grant Nearby Devices permission. Mobile data can be off.
@@ -9,6 +9,11 @@ A free, open-source offline communicator. Android first (Android 8.0 / API 26 an
 3. Accept Android's connection invitation if prompted. The receiving app then displays a connection request. Accept only the person you expect.
 4. Only after acceptance, the receiver sees an eight-digit code (including leading zeros). Share it in person. The sender's input prompt appears after acceptance. Enter the code on the requesting phone.
 5. Once the code is authenticated and both peers are ready, send messages or tap Voice call. If a request fails, choose the radio again; codes are fresh per request. If both phones tap each other simultaneously, retry with only one sender.
+
+## Changes in v0.9
+- Native one-to-one call screen now follows the design boards: full-height layout with prominent peer monogram, caller name, real elapsed call timer, speech activity waveform sampled from already-transmitted/played audio, and two rows of three circular icon-only buttons (mute, hold, speaker; volume, push-to-talk, hang up). A small chat icon allows messaging during a live call; the top call icon returns to the call screen. Incoming/outgoing states show a clear cancel/hang-up icon. No audio recording or additional audio transmission is added.
+- Connected chat matches the preview layout: avatar and connected indicator at the top, compact rounded incoming/outgoing bubbles sized to actual text, local time stamps (not remote delivery/read receipts), pill-shaped composer and circular send button. No duplicate sender label or discovery controls after connection. Full text remains explicitly measured with the v0.8 blank-message repair and long-press copy. All six themes still have light/dark choices.
+- Existing v0.8 networking, encryption, Wi-Fi Direct group calls, Bluetooth, call control, recovery, proximity and push-to-talk logic remain unchanged; only UI presentation and a transient local audio activity meter are added. San confirmed v0.8 functionality worked; v0.9 software checks and build pass do not replace handset UI testing.
 
 ## Changes in v0.8
 - Six selectable design themes: Neon Pulse, Liquid Glass, Material You (default), Ocean Minimal, Sunset Soft, and Slate Pro. Each supports light and dark modes. Open the gear on discovery, preview options and apply. Design and mode are saved locally and carried into group voice and dialogs. These are lightweight native UI interpretations, not bitmap replicas of the mockups.
